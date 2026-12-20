@@ -2,7 +2,7 @@
   "name": "ugc-marketplace-api",
   "version": "1.0.0",
   "private": true,
-  "description": "API do marketplace UGC: Node.js + TypeScript + Fastify + Prisma + SQL Server",
+  "description": "API do marketplace UGC: Node.js + TypeScript + Fastify + Prisma + PostgreSQL",
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
     "dev:asaas-sandbox": "node scripts/asaas-sandbox.mjs",
@@ -17,7 +17,6 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
-    "migrate:apply": "tsx src/run-migration.ts",
     "security:generate-key": "node -e \"console.log(require('node:crypto').randomBytes(32).toString('hex'))\"",
     "security:encrypt-bank-data": "tsx --env-file-if-exists=.env src/encrypt-bank-data.ts"
   },

@@ -61,8 +61,8 @@ export class CategoryRepository implements ICategoryRepository {
     if (query?.search) {
       const term = query.search.trim();
       where.OR = [
-        { name: { contains: term } },
-        { description: { contains: term } },
+        { name: { contains: term, mode: 'insensitive' } },
+        { description: { contains: term, mode: 'insensitive' } },
       ];
     }
 

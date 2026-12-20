@@ -156,8 +156,9 @@ export async function createAsaasProposalCheckout(
     async (tx) => {
       const [order] = await tx.$queryRaw<Proposal[]>`
       SELECT status, seller_id, title, budget, currency, deposit_session_id, balance_session_id, platform_fee_cents
-      FROM custom_orders WITH (UPDLOCK, HOLDLOCK)
-      WHERE custom_order_id = ${id} AND payment_enabled = 1 AND buyer_id = ${buyerId}
+      FROM custom_orders
+      WHERE custom_order_id = ${id} AND payment_enabled = TRUE AND buyer_id = ${buyerId}
+      FOR UPDATE
     `;
       if (!order) throw AppError.notFound('Proposta não encontrada.');
       if (order.status !== step.before) {
