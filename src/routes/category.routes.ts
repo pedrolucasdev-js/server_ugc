@@ -30,7 +30,10 @@ async function requireCategoryEditor(request: FastifyRequest) {
     where: { user_id: session.user_id },
     select: { status: true, role: true, masterrole: true },
   });
-  if (user?.status !== 'active' || (user.role !== 'admin' && user.role !== 'creator')) {
+  if (
+    user?.status !== 'active' ||
+    (user.role !== 'admin' && user.role !== 'creator')
+  ) {
     throw AppError.forbidden();
   }
   actors.set(request, {
@@ -45,32 +48,28 @@ function getActor(request: FastifyRequest): ICategoryActor {
   return actor;
 }
 
-export const categoryRoutes: FastifyPluginAsync = async (fastify: FastifyInstance): Promise<void> => {
-  fastify.get<{ Querystring: ICategoryQueryDTO }>(
-    '/',
-    categoryController.list
-  );
+export const categoryRoutes: FastifyPluginAsync = async (
+  fastify: FastifyInstance,
+): Promise<void> => {
+  fastify.get<{ Querystring: ICategoryQueryDTO }>('/', categoryController.list);
 
   fastify.post<{ Body: ICreateCategoryDTO }>(
     '/',
     { onRequest: requireCategoryEditor },
-    categoryController.create
+    categoryController.create,
   );
 
-  fastify.get<{ Params: { id: string } }>(
-    '/:id',
-    categoryController.getById
-  );
+  fastify.get<{ Params: { id: string } }>('/:id', categoryController.getById);
 
   fastify.put<{ Params: { id: string }; Body: IUpdateCategoryDTO }>(
     '/:id',
     { onRequest: requireCategoryEditor },
-    categoryController.edit
+    categoryController.edit,
   );
 
   fastify.delete<{ Params: { id: string } }>(
     '/:id',
     { onRequest: requireCategoryEditor },
-    categoryController.delete
+    categoryController.delete,
   );
 };

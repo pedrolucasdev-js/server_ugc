@@ -16,31 +16,41 @@ export class ChatController {
   constructor(private readonly chatService: ChatService) {}
 
   public async requireUserId(request: FastifyRequest): Promise<number> {
-    const claims = await request.jwtVerify<{ user_id?: number; sub?: string }>();
+    const claims = await request.jwtVerify<{
+      user_id?: number;
+      sub?: string;
+    }>();
     const userId = Number(claims.user_id ?? claims.sub);
-    if (!Number.isSafeInteger(userId) || userId <= 0) throw AppError.unauthorized();
+    if (!Number.isSafeInteger(userId) || userId <= 0)
+      throw AppError.unauthorized();
     return userId;
   }
 
   public getMessages = async (
     request: FastifyRequest<{ Params: { conversationId: string } }>,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const { conversationId } = request.params;
     const authUserId = await this.requireUserId(request);
-    const messages = await this.chatService.getMessages(conversationId, authUserId);
+    const messages = await this.chatService.getMessages(
+      conversationId,
+      authUserId,
+    );
 
     const response: IApiResponse<IChatMessage[]> = {
       success: true,
       data: messages,
       timestamp: new Date().toISOString(),
     };
-    reply.header('Cache-Control', 'private, no-store').status(200).send(response);
+    reply
+      .header('Cache-Control', 'private, no-store')
+      .status(200)
+      .send(response);
   };
 
   public sendMessage = async (
     request: FastifyRequest<{ Body: ISendMessageDTO }>,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const authUserId = await this.requireUserId(request);
     const payload = { ...request.body };
@@ -62,7 +72,7 @@ export class ChatController {
 
   public listConversations = async (
     request: FastifyRequest,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const userId = await this.requireUserId(request);
     const conversations = await this.chatService.listConversations(userId);
@@ -72,7 +82,10 @@ export class ChatController {
       data: conversations,
       timestamp: new Date().toISOString(),
     };
-    reply.header('Cache-Control', 'private, no-store').status(200).send(response);
+    reply
+      .header('Cache-Control', 'private, no-store')
+      .status(200)
+      .send(response);
   };
 
   public updateProposalStatus = async (
@@ -80,12 +93,17 @@ export class ChatController {
       Params: { conversationId: string; proposalId: string };
       Body: { status: IChatCustomOrderProposal['status'] | 'approved' };
     }>,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const { conversationId, proposalId } = request.params;
     const { status } = request.body;
     const authUserId = await this.requireUserId(request);
-    const result = await this.chatService.updateProposalStatus(conversationId, proposalId, status, authUserId);
+    const result = await this.chatService.updateProposalStatus(
+      conversationId,
+      proposalId,
+      status,
+      authUserId,
+    );
     if (result.updated) notifyChatChange(conversationId);
 
     const response: IApiResponse<typeof result> = {
@@ -97,26 +115,43 @@ export class ChatController {
     reply.status(200).send(response);
   };
 
-  public changeProposal = async (request: FastifyRequest<{
-    Params: { conversationId: string; proposalId: string };
-    Body: ChatProposalDetails;
-  }>) => {
+  public changeProposal = async (
+    request: FastifyRequest<{
+      Params: { conversationId: string; proposalId: string };
+      Body: ChatProposalDetails;
+    }>,
+  ) => {
     const sellerId = await this.requireUserId(request);
     const { conversationId, proposalId } = request.params;
-    if (request.method === 'PATCH' && !request.body) throw AppError.badRequest('Informe os dados da proposta.');
-    if (request.method === 'DELETE') await this.chatService.deleteProposal(conversationId, proposalId, sellerId);
-    else await this.chatService.changeProposal(conversationId, proposalId, sellerId, request.body);
+    if (request.method === 'PATCH' && !request.body)
+      throw AppError.badRequest('Informe os dados da proposta.');
+    if (request.method === 'DELETE')
+      await this.chatService.deleteProposal(
+        conversationId,
+        proposalId,
+        sellerId,
+      );
+    else
+      await this.chatService.changeProposal(
+        conversationId,
+        proposalId,
+        sellerId,
+        request.body,
+      );
     notifyChatChange(conversationId);
     return { success: true };
   };
 
   public deleteConversation = async (
     request: FastifyRequest<{ Params: { conversationId: string } }>,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const { conversationId } = request.params;
     const authUserId = await this.requireUserId(request);
-    const success = await this.chatService.deleteConversation(conversationId, authUserId);
+    const success = await this.chatService.deleteConversation(
+      conversationId,
+      authUserId,
+    );
     if (success) notifyChatChange(conversationId);
 
     const response: IApiResponse<{ deleted: boolean }> = {
@@ -130,7 +165,7 @@ export class ChatController {
 
   public getClientInfo = async (
     request: FastifyRequest<{ Params: { clientId: string } }>,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const requesterId = await this.requireUserId(request);
     const rawId = request.params.clientId;
@@ -151,20 +186,30 @@ export class ChatController {
       where: { user_id: requesterId },
       select: { role: true, masterrole: true, status: true },
     });
-    const isMaster = requester?.status === 'active' && (requester.role === 'admin' || requester.masterrole);
+    const isMaster =
+      requester?.status === 'active' &&
+      (requester.role === 'admin' || requester.masterrole);
     if (!isMaster) {
-      const related = requester?.status === 'active' && (await prisma.sellerFollow.count({
-        where: { seller_id: requesterId, follower_id: clientId },
-      })) + (await prisma.chatMessage.count({
-        where: {
-          OR: [
-            { sender_id: requesterId, receiver_id: clientId },
-            { sender_id: clientId, receiver_id: requesterId },
-          ],
-        },
-      })) > 0;
+      const related =
+        requester?.status === 'active' &&
+        (await prisma.sellerFollow.count({
+          where: { seller_id: requesterId, follower_id: clientId },
+        })) +
+          (await prisma.chatMessage.count({
+            where: {
+              OR: [
+                { sender_id: requesterId, receiver_id: clientId },
+                { sender_id: clientId, receiver_id: requesterId },
+              ],
+            },
+          })) >
+          0;
       if (!related) {
-        reply.status(404).send({ success: false, message: 'Cliente não encontrado.', timestamp: new Date().toISOString() });
+        reply.status(404).send({
+          success: false,
+          message: 'Cliente não encontrado.',
+          timestamp: new Date().toISOString(),
+        });
         return;
       }
     }
@@ -186,13 +231,14 @@ export class ChatController {
         data: user,
         timestamp: new Date().toISOString(),
       });
-    } catch (err: any) {
+    } catch (err) {
+      // Não repassa a mensagem interna (pode conter detalhes do banco) ao cliente.
+      request.log.error({ err }, 'Falha ao buscar informações do cliente');
       reply.status(500).send({
         success: false,
-        message: err.message || 'Erro ao buscar informações do cliente.',
+        message: 'Erro ao buscar informações do cliente.',
         timestamp: new Date().toISOString(),
       });
     }
   };
 }
-

@@ -45,7 +45,9 @@ class MemoryCategoryRepository implements ICategoryRepository {
     return row ? this.decorate(row) : null;
   }
   async findByName(parentId: number | null, name: string) {
-    const row = this.rows.find((r) => r.parent_id === parentId && r.name === name);
+    const row = this.rows.find(
+      (r) => r.parent_id === parentId && r.name === name,
+    );
     return row ? this.decorate(row) : null;
   }
   async countProductsFromOtherCreators() {
@@ -53,11 +55,18 @@ class MemoryCategoryRepository implements ICategoryRepository {
   }
   async update(id: number, data: ICategoryUpdateData) {
     const row = this.rows.find((r) => r.category_id === id)!;
-    Object.assign(row, Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined)));
+    Object.assign(
+      row,
+      Object.fromEntries(
+        Object.entries(data).filter(([, v]) => v !== undefined),
+      ),
+    );
     return this.decorate(row);
   }
   async updateChildrenAssetType(parentId: number, assetType: string) {
-    this.rows.filter((r) => r.parent_id === parentId).forEach((r) => (r.asset_type = assetType));
+    this.rows
+      .filter((r) => r.parent_id === parentId)
+      .forEach((r) => (r.asset_type = assetType));
   }
   async delete(id: number) {
     this.rows = this.rows.filter((r) => r.category_id !== id);
@@ -67,8 +76,15 @@ class MemoryCategoryRepository implements ICategoryRepository {
     const parent = this.rows.find((r) => r.category_id === row.parent_id);
     return {
       ...row,
-      parent: parent ? { category_id: parent.category_id, name: parent.name, slug: parent.slug } : null,
-      children_count: this.rows.filter((r) => r.parent_id === row.category_id).length,
+      parent: parent
+        ? {
+            category_id: parent.category_id,
+            name: parent.name,
+            slug: parent.slug,
+          }
+        : null,
+      children_count: this.rows.filter((r) => r.parent_id === row.category_id)
+        .length,
     };
   }
 }
@@ -83,18 +99,26 @@ describe('CategoryService — categorias e subcategorias', () => {
   });
 
   it('só o master cria categoria principal', async () => {
-    await expect(service.createCategory({ name: 'Cabeça', asset_type: 'hat' }, seller)).rejects.toMatchObject({
+    await expect(
+      service.createCategory({ name: 'Cabeça', asset_type: 'hat' }, seller),
+    ).rejects.toMatchObject({
       statusCode: 403,
     });
-    const head = await service.createCategory({ name: 'Cabeça', asset_type: 'hat' }, master);
+    const head = await service.createCategory(
+      { name: 'Cabeça', asset_type: 'hat' },
+      master,
+    );
     expect(head).toMatchObject({ parent_id: null, slug: 'cabeca' });
   });
 
   it('vendedor cria subcategoria que herda o tipo da categoria principal', async () => {
-    const head = await service.createCategory({ name: 'Cabeça', asset_type: 'hat' }, master);
+    const head = await service.createCategory(
+      { name: 'Cabeça', asset_type: 'hat' },
+      master,
+    );
     const hats = await service.createCategory(
       { name: 'Chapéus', parent_id: head.category_id, asset_type: 'gear' },
-      seller
+      seller,
     );
     expect(hats).toMatchObject({
       parent_id: head.category_id,
@@ -105,54 +129,111 @@ describe('CategoryService — categorias e subcategorias', () => {
   });
 
   it('não permite subcategoria dentro de subcategoria nem nome repetido na mesma categoria', async () => {
-    const head = await service.createCategory({ name: 'Cabeça', asset_type: 'hat' }, master);
-    const hats = await service.createCategory({ name: 'Chapéus', parent_id: head.category_id }, seller);
+    const head = await service.createCategory(
+      { name: 'Cabeça', asset_type: 'hat' },
+      master,
+    );
+    const hats = await service.createCategory(
+      { name: 'Chapéus', parent_id: head.category_id },
+      seller,
+    );
     await expect(
-      service.createCategory({ name: 'Bonés', parent_id: hats.category_id }, seller)
+      service.createCategory(
+        { name: 'Bonés', parent_id: hats.category_id },
+        seller,
+      ),
     ).rejects.toMatchObject({ statusCode: 400 });
     await expect(
-      service.createCategory({ name: 'Chapéus', parent_id: head.category_id }, otherSeller)
+      service.createCategory(
+        { name: 'Chapéus', parent_id: head.category_id },
+        otherSeller,
+      ),
     ).rejects.toMatchObject({ statusCode: 409 });
   });
 
   it('o mesmo nome pode existir em categorias principais diferentes', async () => {
-    const head = await service.createCategory({ name: 'Cabeça', asset_type: 'hat' }, master);
-    const torso = await service.createCategory({ name: 'Tronco', asset_type: 'shirt' }, master);
-    await service.createCategory({ name: 'Acessórios', parent_id: head.category_id }, seller);
+    const head = await service.createCategory(
+      { name: 'Cabeça', asset_type: 'hat' },
+      master,
+    );
+    const torso = await service.createCategory(
+      { name: 'Tronco', asset_type: 'shirt' },
+      master,
+    );
+    await service.createCategory(
+      { name: 'Acessórios', parent_id: head.category_id },
+      seller,
+    );
     const torsoAccessories = await service.createCategory(
       { name: 'Acessórios', parent_id: torso.category_id },
-      seller
+      seller,
     );
     expect(torsoAccessories.slug).toBe('tronco-acessorios');
   });
 
   it('vendedor só altera e exclui as próprias subcategorias', async () => {
-    const head = await service.createCategory({ name: 'Cabeça', asset_type: 'hat' }, master);
-    const hair = await service.createCategory({ name: 'Cabelos', parent_id: head.category_id }, seller);
+    const head = await service.createCategory(
+      { name: 'Cabeça', asset_type: 'hat' },
+      master,
+    );
+    const hair = await service.createCategory(
+      { name: 'Cabelos', parent_id: head.category_id },
+      seller,
+    );
 
-    await expect(service.updateCategory(head.category_id, { name: 'Head' }, seller)).rejects.toMatchObject({
+    await expect(
+      service.updateCategory(head.category_id, { name: 'Head' }, seller),
+    ).rejects.toMatchObject({
       statusCode: 403,
     });
-    await expect(service.updateCategory(hair.category_id, { name: 'Perucas' }, otherSeller)).rejects.toMatchObject({
+    await expect(
+      service.updateCategory(
+        hair.category_id,
+        { name: 'Perucas' },
+        otherSeller,
+      ),
+    ).rejects.toMatchObject({
       statusCode: 403,
     });
 
-    const renamed = await service.updateCategory(hair.category_id, { name: 'Cabelos longos' }, seller);
+    const renamed = await service.updateCategory(
+      hair.category_id,
+      { name: 'Cabelos longos' },
+      seller,
+    );
     expect(renamed.slug).toBe('cabeca-cabelos-longos');
 
     repo.otherCreatorProducts = 1;
-    await expect(service.deleteCategory(hair.category_id, seller)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(
+      service.deleteCategory(hair.category_id, seller),
+    ).rejects.toMatchObject({ statusCode: 409 });
     repo.otherCreatorProducts = 0;
-    await expect(service.deleteCategory(hair.category_id, seller)).resolves.toBe(true);
+    await expect(
+      service.deleteCategory(hair.category_id, seller),
+    ).resolves.toBe(true);
   });
 
   it('bloqueia excluir categoria principal com subcategorias e propaga o tipo de ativo', async () => {
-    const head = await service.createCategory({ name: 'Cabeça', asset_type: 'hat' }, master);
-    const hats = await service.createCategory({ name: 'Chapéus', parent_id: head.category_id }, seller);
+    const head = await service.createCategory(
+      { name: 'Cabeça', asset_type: 'hat' },
+      master,
+    );
+    const hats = await service.createCategory(
+      { name: 'Chapéus', parent_id: head.category_id },
+      seller,
+    );
 
-    await expect(service.deleteCategory(head.category_id, master)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(
+      service.deleteCategory(head.category_id, master),
+    ).rejects.toMatchObject({ statusCode: 409 });
 
-    await service.updateCategory(head.category_id, { asset_type: 'accessory' }, master);
-    expect((await repo.findById(hats.category_id))?.asset_type).toBe('accessory');
+    await service.updateCategory(
+      head.category_id,
+      { asset_type: 'accessory' },
+      master,
+    );
+    expect((await repo.findById(hats.category_id))?.asset_type).toBe(
+      'accessory',
+    );
   });
 });

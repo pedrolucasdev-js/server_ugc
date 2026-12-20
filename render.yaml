@@ -22,13 +22,13 @@ services:
       - key: NODE_ENV
         value: production
       - key: INSTALL_CLAMAV # build arg do Dockerfile: imagem menor, sem antivírus
-        value: "false"
+        value: 'false'
       - key: UGC_ANTIVIRUS_OPTIONAL
-        value: "true"
+        value: 'true'
       - key: TRUST_PROXY
-        value: "true"
+        value: 'true'
       - key: ENABLE_API_DOCS # /docs aberto para facilitar a apresentação
-        value: "true"
+        value: 'true'
       - key: LOG_LEVEL
         value: info
       - key: ASAAS_ENV

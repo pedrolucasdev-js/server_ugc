@@ -27,10 +27,15 @@ export function productAttachmentUrls(product: Partial<ICreateProductDTO>) {
   if (product.model_3d_url) urls.add(product.model_3d_url);
   let files: unknown = product.model_3d_files;
   if (typeof files === 'string') {
-    try { files = JSON.parse(files); } catch { files = []; }
+    try {
+      files = JSON.parse(files);
+    } catch {
+      files = [];
+    }
   }
   if (Array.isArray(files)) {
-    for (const file of files) if (typeof file?.url === 'string') urls.add(file.url);
+    for (const file of files)
+      if (typeof file?.url === 'string') urls.add(file.url);
   }
   return urls;
 }
@@ -40,14 +45,26 @@ export async function validateAttachmentOwnership(
   userId: number,
   existing?: Partial<ICreateProductDTO>,
 ) {
-  const existingUrls = existing ? productAttachmentUrls(existing) : new Set<string>();
+  const existingUrls = existing
+    ? productAttachmentUrls(existing)
+    : new Set<string>();
   for (const url of productAttachmentUrls(product)) {
     if (existingUrls.has(url)) continue;
     if (!url.startsWith('/uploads/models/') || !resolveUploadPath(url)) {
-      throw AppError.badRequest('Envie o arquivo entregável pelo formulário do produto.');
+      throw AppError.badRequest(
+        'Envie o arquivo entregável pelo formulário do produto.',
+      );
     }
-    const owner = await fs.readFile(path.join(storagePaths.owners, path.posix.basename(url)), 'utf8').catch(() => '');
-    if (owner !== String(userId)) throw AppError.forbidden('Envie o arquivo entregável pela sua própria conta.');
+    const owner = await fs
+      .readFile(
+        path.join(storagePaths.owners, path.posix.basename(url)),
+        'utf8',
+      )
+      .catch(() => '');
+    if (owner !== String(userId))
+      throw AppError.forbidden(
+        'Envie o arquivo entregável pela sua própria conta.',
+      );
   }
 }
 

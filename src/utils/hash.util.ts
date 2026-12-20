@@ -7,7 +7,10 @@ export class HashUtil {
     return bcrypt.hash(payload, this.SALT_ROUNDS);
   }
 
-  public static async compare(payload: string, hashed: string): Promise<boolean> {
+  public static async compare(
+    payload: string,
+    hashed: string,
+  ): Promise<boolean> {
     return bcrypt.compare(payload, hashed);
   }
 }

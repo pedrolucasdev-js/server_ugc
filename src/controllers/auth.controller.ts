@@ -7,15 +7,18 @@ import {
   IRegisterRequestDTO,
 } from '../interfaces/auth.interface.js';
 import { IApiResponse } from '../interfaces/http.interface.js';
-import { IUserWithoutPassword } from '../interfaces/user.interface.js';
+import {
+  IUpdateUserProfileDTO,
+  IUserWithoutPassword,
+} from '../interfaces/user.interface.js';
 import { AppError } from '../errors/app-error.js';
 
 export class AuthController {
-  constructor(private readonly authService: IAuthService) { }
+  constructor(private readonly authService: IAuthService) {}
 
   public register = async (
     request: FastifyRequest<{ Body: IRegisterRequestDTO }>,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const result = await this.authService.register(request.body);
     const response: IApiResponse<IAuthResponseDTO> = {
@@ -30,7 +33,7 @@ export class AuthController {
 
   public login = async (
     request: FastifyRequest<{ Body: ILoginRequestDTO }>,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const result = await this.authService.login(request.body);
 
@@ -45,18 +48,23 @@ export class AuthController {
   };
 
   private async getAuthUserId(request: FastifyRequest): Promise<number> {
-    const claims = await request.jwtVerify<{ user_id?: number; sub?: string }>();
+    const claims = await request.jwtVerify<{
+      user_id?: number;
+      sub?: string;
+    }>();
     const userId = Number(claims.user_id ?? claims.sub);
-    if (!Number.isSafeInteger(userId) || userId <= 0) throw AppError.unauthorized();
+    if (!Number.isSafeInteger(userId) || userId <= 0)
+      throw AppError.unauthorized();
     return userId;
   }
 
   public getProfile = async (
     request: FastifyRequest<{ Params: { id?: string } }>,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const userId = await this.getAuthUserId(request);
-    if (request.params?.id && Number(request.params.id) !== userId) throw AppError.forbidden();
+    if (request.params?.id && Number(request.params.id) !== userId)
+      throw AppError.forbidden();
 
     const user = await this.authService.getProfile(userId);
     if (user.status !== 'active') throw AppError.forbidden();
@@ -72,11 +80,11 @@ export class AuthController {
   };
 
   public updateProfile = async (
-    request: FastifyRequest<{ Body: any }>,
-    reply: FastifyReply
+    request: FastifyRequest<{ Body: IUpdateUserProfileDTO }>,
+    reply: FastifyReply,
   ): Promise<void> => {
     const userId = await this.getAuthUserId(request);
-    const user = await this.authService.updateProfile(userId, request.body as any);
+    const user = await this.authService.updateProfile(userId, request.body);
 
     const response: IApiResponse<IUserWithoutPassword> = {
       success: true,
@@ -90,7 +98,7 @@ export class AuthController {
 
   public getSellerProfile = async (
     request: FastifyRequest<{ Params: { id: string } }>,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const rawId = request.params.id;
     const sellerId = Number(rawId);
@@ -181,7 +189,9 @@ export class AuthController {
     const totalReviews = reviews.length;
     const avgRating =
       totalReviews > 0
-        ? Math.round((reviews.reduce((acc, r) => acc + r.rating, 0) / totalReviews) * 10) / 10
+        ? Math.round(
+            (reviews.reduce((acc, r) => acc + r.rating, 0) / totalReviews) * 10,
+          ) / 10
         : 5.0;
 
     const data = {
@@ -208,7 +218,7 @@ export class AuthController {
       Params: { id: string };
       Body: { rating: number; comment?: string; product_id?: number };
     }>,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const authUserId = await this.getAuthUserId(request);
     const sellerId = Number(request.params.id);
@@ -230,12 +240,26 @@ export class AuthController {
       return;
     }
 
-    const rating = Math.min(5, Math.max(1, Math.round(Number(request.body.rating || 5)) || 5));
-    const rawComment = typeof request.body.comment === 'string' ? request.body.comment.trim() : '';
-    if (rawComment.length > 2000) throw AppError.badRequest('O comentário pode ter no máximo 2.000 caracteres.');
+    const rating = Math.min(
+      5,
+      Math.max(1, Math.round(Number(request.body.rating || 5)) || 5),
+    );
+    const rawComment =
+      typeof request.body.comment === 'string'
+        ? request.body.comment.trim()
+        : '';
+    if (rawComment.length > 2000)
+      throw AppError.badRequest(
+        'O comentário pode ter no máximo 2.000 caracteres.',
+      );
     const comment = rawComment || null;
-    const productId = request.body.product_id ? Number(request.body.product_id) : null;
-    if (productId !== null && (!Number.isSafeInteger(productId) || productId <= 0)) {
+    const productId = request.body.product_id
+      ? Number(request.body.product_id)
+      : null;
+    if (
+      productId !== null &&
+      (!Number.isSafeInteger(productId) || productId <= 0)
+    ) {
       throw AppError.badRequest('Produto inválido.');
     }
 
@@ -248,21 +272,33 @@ export class AuthController {
       },
       select: { order_item_id: true },
     });
-    const customOrder = purchase || productId
-      ? null
-      : await prisma.customOrder.findFirst({
-        where: { buyer_id: authUserId, seller_id: sellerId, status: 'completed' },
-        select: { custom_order_id: true },
-      });
+    const customOrder =
+      purchase || productId
+        ? null
+        : await prisma.customOrder.findFirst({
+            where: {
+              buyer_id: authUserId,
+              seller_id: sellerId,
+              status: 'completed',
+            },
+            select: { custom_order_id: true },
+          });
     if (!purchase && !customOrder) {
-      throw AppError.forbidden('Você só pode avaliar vendedores de quem comprou.');
+      throw AppError.forbidden(
+        'Você só pode avaliar vendedores de quem comprou.',
+      );
     }
 
     const alreadyReviewed = await prisma.review.findFirst({
-      where: { buyer_id: authUserId, seller_id: sellerId, product_id: productId },
+      where: {
+        buyer_id: authUserId,
+        seller_id: sellerId,
+        product_id: productId,
+      },
       select: { review_id: true },
     });
-    if (alreadyReviewed) throw AppError.conflict('Você já avaliou esta compra.');
+    if (alreadyReviewed)
+      throw AppError.conflict('Você já avaliou esta compra.');
 
     const newReview = await prisma.review.create({
       data: {
@@ -299,13 +335,12 @@ export class AuthController {
   };
 }
 
-
 export class FindUserController {
-  constructor(private readonly authService: IAuthService) { }
+  constructor(private readonly authService: IAuthService) {}
 
   public findAll = async (
     request: FastifyRequest,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const result = await this.authService.findAll();
 
@@ -317,5 +352,5 @@ export class FindUserController {
     };
 
     reply.status(200).send(response);
-  }
+  };
 }

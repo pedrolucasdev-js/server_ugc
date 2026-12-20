@@ -1,4 +1,7 @@
-import { IStoreHero, IUpdateStoreHeroDTO } from '../interfaces/hero.interface.js';
+import {
+  IStoreHero,
+  IUpdateStoreHeroDTO,
+} from '../interfaces/hero.interface.js';
 import { HeroRepository } from '../repositories/hero.repository.js';
 
 export class HeroService {
@@ -14,7 +17,8 @@ export class HeroService {
     return {
       id: 1,
       title: 'Compre itens únicos para publicar no seu projeto.',
-      subtitle: 'Escolha produtos com estoque exclusivo e licença única para evitar cópias.',
+      subtitle:
+        'Escolha produtos com estoque exclusivo e licença única para evitar cópias.',
       tag: 'PRODUTOS EXCLUSIVOS',
       badge: 'Apenas 1 licença',
       button_text: 'Ver exclusivos',

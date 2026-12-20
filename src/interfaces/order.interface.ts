@@ -1,9 +1,18 @@
 import { z } from 'zod';
 
-export const checkoutItemsSchema = z.array(z.object({
-  product_id: z.number().int().positive().max(2147483647),
-  quantity: z.literal(1),
-})).min(1).max(20).refine((items) => new Set(items.map((item) => item.product_id)).size === items.length);
+export const checkoutItemsSchema = z
+  .array(
+    z.object({
+      product_id: z.number().int().positive().max(2147483647),
+      quantity: z.literal(1),
+    }),
+  )
+  .min(1)
+  .max(20)
+  .refine(
+    (items) =>
+      new Set(items.map((item) => item.product_id)).size === items.length,
+  );
 
 export interface IOrderItem {
   order_item_id: number;
@@ -23,12 +32,17 @@ export interface IOrderItem {
     order_id: number;
     transaction_code: string;
     status: string;
-    buyer?: { user_id: number; username: string; avatar_url?: string | null } | null;
+    buyer?: {
+      user_id: number;
+      username: string;
+      avatar_url?: string | null;
+    } | null;
   };
   product?: {
     item_id: number;
     title: string;
     thumbnail_url?: string | null;
+    image_front_url?: string | null;
     model_3d_url?: string | null;
     model_3d_filename?: string | null;
     model_3d_format?: string | null;

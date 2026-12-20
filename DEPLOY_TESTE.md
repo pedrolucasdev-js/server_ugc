@@ -3,11 +3,11 @@
 Guia para colocar o marketplace no ar **só para demonstração**, sem VPS.
 Para produção, use o VPS (`deploy/README.md` na pasta raiz do projeto).
 
-| Parte | Serviço | Repositório |
-|---|---|---|
-| Banco (SQL Server) | Azure SQL Database (oferta gratuita) | — |
-| API | Render (Docker, plano Free) | `server_ugc` (este) |
-| Front | Vercel (Hobby) | `marketplaceUGV_front` |
+| Parte              | Serviço                              | Repositório            |
+| ------------------ | ------------------------------------ | ---------------------- |
+| Banco (SQL Server) | Azure SQL Database (oferta gratuita) | —                      |
+| API                | Render (Docker, plano Free)          | `server_ugc` (este)    |
+| Front              | Vercel (Hobby)                       | `marketplaceUGV_front` |
 
 Ordem: **banco → API → front → voltar na API e informar o endereço do front.**
 
@@ -19,10 +19,10 @@ Ordem: **banco → API → front → voltar na API e informar o endereço do fro
 2. Pesquise **"SQL databases" → Create**. No topo do formulário, clique em **Apply offer** (oferta gratuita).
 3. **Server → Create new**:
    - Nome do servidor: ex. `marketplace-teste` (vira `marketplace-teste.database.windows.net`)
-   - Região: *Brazil South* (ou a mais próxima)
+   - Região: _Brazil South_ (ou a mais próxima)
    - Autenticação: **Use SQL authentication**. Crie usuário e senha forte e **anote**.
 4. Nome do banco: `marketplace`.
-   Em *Behavior when free limit reached*, escolha **Auto-pause the database until next month** (nunca cobra).
+   Em _Behavior when free limit reached_, escolha **Auto-pause the database until next month** (nunca cobra).
 5. Aba **Networking**:
    - Connectivity method: **Public endpoint**
    - **Add current client IP address: Yes** (para rodar as migrations do seu PC)
@@ -57,17 +57,17 @@ As categorias padrão já são criadas por uma das migrations.
 2. **New → Blueprint** → escolha o repositório `server_ugc`. O Render lê o `render.yaml` deste repositório.
 3. Ele vai pedir os valores marcados como "preencher". Use:
 
-| Variável | Valor |
-|---|---|
-| `DATABASE_URL` | a connection string do passo 1 |
-| `DATA_ENCRYPTION_KEY` | 64 caracteres hex, gere com `npm run security:generate-key` |
-| `ASAAS_SUBACCOUNT_ENCRYPTION_KEY` | outra chave gerada com o mesmo comando |
-| `CLIENT_URL` | deixe `https://localhost` por enquanto; troque no passo 4 |
-| `CORS_ORIGIN` | vazio (ou outros endereços do front, separados por vírgula) |
-| `ASAAS_SANDBOX_API_KEY` | sua chave do **sandbox** do Asaas (ou vazio, se não for mostrar pagamento) |
-| `ASAAS_CHECKOUT_CLIENT_URL` | igual a `CLIENT_URL` |
-| `ASAAS_WEBHOOK_URL` | `https://SUA-API.onrender.com/api/asaas/webhook` |
-| `STRIPE_*` | chaves de **teste** (`sk_test_...`) ou vazio |
+| Variável                          | Valor                                                                      |
+| --------------------------------- | -------------------------------------------------------------------------- |
+| `DATABASE_URL`                    | a connection string do passo 1                                             |
+| `DATA_ENCRYPTION_KEY`             | 64 caracteres hex, gere com `npm run security:generate-key`                |
+| `ASAAS_SUBACCOUNT_ENCRYPTION_KEY` | outra chave gerada com o mesmo comando                                     |
+| `CLIENT_URL`                      | deixe `https://localhost` por enquanto; troque no passo 4                  |
+| `CORS_ORIGIN`                     | vazio (ou outros endereços do front, separados por vírgula)                |
+| `ASAAS_SANDBOX_API_KEY`           | sua chave do **sandbox** do Asaas (ou vazio, se não for mostrar pagamento) |
+| `ASAAS_CHECKOUT_CLIENT_URL`       | igual a `CLIENT_URL`                                                       |
+| `ASAAS_WEBHOOK_URL`               | `https://SUA-API.onrender.com/api/asaas/webhook`                           |
+| `STRIPE_*`                        | chaves de **teste** (`sk_test_...`) ou vazio                               |
 
 `JWT_SECRET` e os tokens de webhook do Asaas são gerados automaticamente pelo Render.
 Os demais valores (`NODE_ENV`, `TRUST_PROXY`, antivírus desligado etc.) já estão no `render.yaml`.
@@ -87,10 +87,10 @@ Os demais valores (`NODE_ENV`, `TRUST_PROXY`, antivírus desligado etc.) já est
    O `vercel.json` do repositório já configura Next.js + pnpm.
 2. Em **Environment Variables**, antes de clicar em Deploy:
 
-| Variável | Valor |
-|---|---|
-| `NEXT_PUBLIC_API_URL` | `https://SUA-API.onrender.com` |
-| `API_INTERNAL_URL` | `https://SUA-API.onrender.com` |
+| Variável               | Valor                                             |
+| ---------------------- | ------------------------------------------------- |
+| `NEXT_PUBLIC_API_URL`  | `https://SUA-API.onrender.com`                    |
+| `API_INTERNAL_URL`     | `https://SUA-API.onrender.com`                    |
 | `NEXT_PUBLIC_NO_INDEX` | `true` (não aparece no Google enquanto for teste) |
 
 3. **Deploy.** O endereço fica algo como `https://marketplace-ugv-front.vercel.app`.
@@ -122,10 +122,10 @@ Salve (o Render reinicia a API). Pronto: abra o endereço da Vercel.
 
 ## Problemas comuns
 
-| Sintoma | Causa provável |
-|---|---|
-| Front carrega mas não lista nada / erro de CORS no console | `CLIENT_URL` no Render diferente do endereço da Vercel (sem `/` no final) |
-| `/health` ok, `/health/ready` com erro 503 | firewall do Azure sem a regra do Render, ou senha/usuário errados no `DATABASE_URL` |
-| API não sobe: "Configuração de produção inválida" | `DATA_ENCRYPTION_KEY` não tem 64 caracteres hex, ou `DATABASE_URL` vazia |
-| Imagens dos produtos quebradas após alguns dias | o Render reiniciou e os uploads foram apagados (limitação do plano grátis) |
-| Front ainda aponta para a API antiga | mudou variável na Vercel e não fez Redeploy |
+| Sintoma                                                    | Causa provável                                                                      |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Front carrega mas não lista nada / erro de CORS no console | `CLIENT_URL` no Render diferente do endereço da Vercel (sem `/` no final)           |
+| `/health` ok, `/health/ready` com erro 503                 | firewall do Azure sem a regra do Render, ou senha/usuário errados no `DATABASE_URL` |
+| API não sobe: "Configuração de produção inválida"          | `DATA_ENCRYPTION_KEY` não tem 64 caracteres hex, ou `DATABASE_URL` vazia            |
+| Imagens dos produtos quebradas após alguns dias            | o Render reiniciou e os uploads foram apagados (limitação do plano grátis)          |
+| Front ainda aponta para a API antiga                       | mudou variável na Vercel e não fez Redeploy                                         |

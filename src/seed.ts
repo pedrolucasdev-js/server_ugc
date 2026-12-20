@@ -12,14 +12,16 @@ async function main() {
         name: 'Chapéus e Cabelos',
         slug: 'chapeus-cabelos',
         asset_type: 'hat',
-        description: 'Chapéus, bonés, elmos e cabelos estilizados para avatares Roblox.',
+        description:
+          'Chapéus, bonés, elmos e cabelos estilizados para avatares Roblox.',
         status: 'active',
       },
       {
         name: 'Camisas e Casacos',
         slug: 'camisas-casacos',
         asset_type: 'shirt',
-        description: 'Camisas 2D clássicas e casacos 3D em camadas (Layered Clothing).',
+        description:
+          'Camisas 2D clássicas e casacos 3D em camadas (Layered Clothing).',
         status: 'active',
       },
       {
@@ -47,14 +49,16 @@ async function main() {
         name: 'Equipamentos e Ferramentas (Gears)',
         slug: 'equipamentos-gears',
         asset_type: 'gear',
-        description: 'Espadas, varinhas mágicas, poções e ferramentas interativas para Roblox.',
+        description:
+          'Espadas, varinhas mágicas, poções e ferramentas interativas para Roblox.',
         status: 'active',
       },
       {
         name: 'Outros Itens e Modelos 3D',
         slug: 'outros-itens-3d',
         asset_type: 'other',
-        description: 'Modelos de mapa, objetos de cenário e pacotes completos em formato Roblox .rbxm.',
+        description:
+          'Modelos de mapa, objetos de cenário e pacotes completos em formato Roblox .rbxm.',
         status: 'active',
       },
     ];

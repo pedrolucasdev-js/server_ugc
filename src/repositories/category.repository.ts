@@ -14,7 +14,9 @@ const categoryInclude = {
   creator: { select: { username: true } },
 } satisfies Prisma.CategoryInclude;
 
-type CategoryRow = Prisma.CategoryGetPayload<{ include: typeof categoryInclude }>;
+type CategoryRow = Prisma.CategoryGetPayload<{
+  include: typeof categoryInclude;
+}>;
 
 export class CategoryRepository implements ICategoryRepository {
   public async create(data: ICategoryCreateData): Promise<ICategory> {
@@ -91,7 +93,10 @@ export class CategoryRepository implements ICategoryRepository {
     return category ? this.mapToCategory(category) : null;
   }
 
-  public async findByName(parentId: number | null, name: string): Promise<ICategory | null> {
+  public async findByName(
+    parentId: number | null,
+    name: string,
+  ): Promise<ICategory | null> {
     const category = await prisma.category.findFirst({
       where: { parent_id: parentId, name: name.trim() },
       include: categoryInclude,
@@ -100,7 +105,10 @@ export class CategoryRepository implements ICategoryRepository {
     return category ? this.mapToCategory(category) : null;
   }
 
-  public async countProductsFromOtherCreators(categoryId: number, creatorId: number): Promise<number> {
+  public async countProductsFromOtherCreators(
+    categoryId: number,
+    creatorId: number,
+  ): Promise<number> {
     return prisma.product.count({
       where: {
         category_id: categoryId,
@@ -109,14 +117,20 @@ export class CategoryRepository implements ICategoryRepository {
     });
   }
 
-  public async update(id: number, data: ICategoryUpdateData): Promise<ICategory> {
+  public async update(
+    id: number,
+    data: ICategoryUpdateData,
+  ): Promise<ICategory> {
     const updateData: Prisma.CategoryUpdateInput = {};
 
     if (data.name !== undefined) updateData.name = data.name.trim();
     if (data.slug !== undefined) updateData.slug = data.slug.trim();
-    if (data.asset_type !== undefined) updateData.asset_type = data.asset_type.trim();
+    if (data.asset_type !== undefined)
+      updateData.asset_type = data.asset_type.trim();
     if (data.description !== undefined) {
-      updateData.description = data.description ? data.description.trim() : null;
+      updateData.description = data.description
+        ? data.description.trim()
+        : null;
     }
     if (data.icon_url !== undefined) {
       updateData.icon_url = data.icon_url ? data.icon_url.trim() : null;
@@ -132,7 +146,10 @@ export class CategoryRepository implements ICategoryRepository {
     return this.mapToCategory(category);
   }
 
-  public async updateChildrenAssetType(parentId: number, assetType: string): Promise<void> {
+  public async updateChildrenAssetType(
+    parentId: number,
+    assetType: string,
+  ): Promise<void> {
     await prisma.category.updateMany({
       where: { parent_id: parentId },
       data: { asset_type: assetType },
@@ -151,7 +168,11 @@ export class CategoryRepository implements ICategoryRepository {
       category_id: c.category_id,
       parent_id: c.parent_id,
       parent: c.parent
-        ? { category_id: c.parent.category_id, name: c.parent.name, slug: c.parent.slug }
+        ? {
+            category_id: c.parent.category_id,
+            name: c.parent.name,
+            slug: c.parent.slug,
+          }
         : null,
       created_by: c.created_by,
       created_by_username: c.creator?.username ?? null,

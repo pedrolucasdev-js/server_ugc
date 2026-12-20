@@ -1,7 +1,7 @@
 import { resolveUploadPath } from '../services/product-attachments.js';
 import fs from 'fs';
-import path from 'path';
 import { Prisma } from '@prisma/client';
+import type { Category, Product, User } from '@prisma/client';
 import {
   AssetType,
   ICreateProductDTO,
@@ -11,8 +11,30 @@ import {
   IProductRepository,
   IUpdateProductDTO,
   ProductStatus,
+  IProduct3DFile,
 } from '../interfaces/product.interface.js';
 import { prisma } from '../lib/prisma.js';
+
+type ProductRecord = Product & {
+  creator?:
+    | (Pick<User, 'user_id' | 'username' | 'avatar_url'> &
+        Partial<
+          Pick<
+            User,
+            | 'banner_url'
+            | 'bio'
+            | 'roblox_user_id'
+            | 'roblox_profile_url'
+            | 'created_at'
+          >
+        >)
+    | null;
+  category?:
+    | (Category & {
+        parent?: Pick<Category, 'category_id' | 'name' | 'slug'> | null;
+      })
+    | null;
+};
 
 export class ProductRepository implements IProductRepository {
   public async create(data: ICreateProductDTO): Promise<IProduct> {
@@ -26,14 +48,22 @@ export class ProductRepository implements IProductRepository {
         previewImagesStr = data.preview_images;
         try {
           const parsed = JSON.parse(data.preview_images);
-          if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === 'string') {
+          if (
+            Array.isArray(parsed) &&
+            parsed.length > 0 &&
+            typeof parsed[0] === 'string'
+          ) {
             firstPreviewImage = parsed[0];
           }
         } catch {
+          /* JSON inválido: mantém o valor padrão */
         }
       } else if (Array.isArray(data.preview_images)) {
         previewImagesStr = JSON.stringify(data.preview_images);
-        if (data.preview_images.length > 0 && typeof data.preview_images[0] === 'string') {
+        if (
+          data.preview_images.length > 0 &&
+          typeof data.preview_images[0] === 'string'
+        ) {
           firstPreviewImage = data.preview_images[0];
         }
       }
@@ -43,7 +73,12 @@ export class ProductRepository implements IProductRepository {
     const effectiveFront = rawFront || rawThumb || firstPreviewImage || null;
 
     let model3DFilesStr: string | null = null;
-    let primaryFile: any = null;
+    let primaryFile: {
+      url?: string;
+      filename?: string;
+      format?: string | null;
+      filesize?: number | null;
+    } | null = null;
 
     if (data.model_3d_files) {
       if (typeof data.model_3d_files === 'string') {
@@ -53,26 +88,42 @@ export class ProductRepository implements IProductRepository {
           if (Array.isArray(parsed) && parsed.length > 0) {
             primaryFile = parsed[0];
           }
-        } catch {}
-      } else if (Array.isArray(data.model_3d_files) && data.model_3d_files.length > 0) {
+        } catch {
+          /* JSON inválido: mantém o valor padrão */
+        }
+      } else if (
+        Array.isArray(data.model_3d_files) &&
+        data.model_3d_files.length > 0
+      ) {
         model3DFilesStr = JSON.stringify(data.model_3d_files);
-        primaryFile = data.model_3d_files[0];
+        primaryFile = data.model_3d_files[0] ?? null;
       }
     } else if (data.model_3d_url) {
       const fallbackFile = {
         url: data.model_3d_url.trim(),
-        filename: data.model_3d_filename ? data.model_3d_filename.trim() : 'modelo_3d',
-        format: data.model_3d_format ? data.model_3d_format.trim().toLowerCase() : null,
+        filename: data.model_3d_filename
+          ? data.model_3d_filename.trim()
+          : 'modelo_3d',
+        format: data.model_3d_format
+          ? data.model_3d_format.trim().toLowerCase()
+          : null,
         filesize: data.model_3d_filesize ?? null,
       };
       model3DFilesStr = JSON.stringify([fallbackFile]);
       primaryFile = fallbackFile;
     }
 
-    const effective3dUrl = data.model_3d_url ? data.model_3d_url.trim() : (primaryFile?.url || null);
-    const effective3dFilename = data.model_3d_filename ? data.model_3d_filename.trim() : (primaryFile?.filename || null);
-    const effective3dFormat = data.model_3d_format ? data.model_3d_format.trim().toLowerCase() : (primaryFile?.format || null);
-    const effective3dFilesize = data.model_3d_filesize ?? (primaryFile?.filesize ?? null);
+    const effective3dUrl = data.model_3d_url
+      ? data.model_3d_url.trim()
+      : primaryFile?.url || null;
+    const effective3dFilename = data.model_3d_filename
+      ? data.model_3d_filename.trim()
+      : primaryFile?.filename || null;
+    const effective3dFormat = data.model_3d_format
+      ? data.model_3d_format.trim().toLowerCase()
+      : primaryFile?.format || null;
+    const effective3dFilesize =
+      data.model_3d_filesize ?? primaryFile?.filesize ?? null;
 
     const product = await prisma.product.create({
       data: {
@@ -80,15 +131,21 @@ export class ProductRepository implements IProductRepository {
         description: data.description ? data.description.trim() : null,
         price: data.price,
         currency: data.currency ? data.currency.trim().toUpperCase() : 'BRL',
-        roblox_asset_id: data.roblox_asset_id ? data.roblox_asset_id.trim() : null,
+        roblox_asset_id: data.roblox_asset_id
+          ? data.roblox_asset_id.trim()
+          : null,
         asset_type: data.asset_type,
         thumbnail_url: effectiveThumb,
         image_front_url: effectiveFront,
         image_back_url: data.image_back_url ? data.image_back_url.trim() : null,
         image_left_url: data.image_left_url ? data.image_left_url.trim() : null,
-        image_right_url: data.image_right_url ? data.image_right_url.trim() : null,
+        image_right_url: data.image_right_url
+          ? data.image_right_url.trim()
+          : null,
         preview_images: previewImagesStr,
-        preview_videos: data.preview_videos?.length ? JSON.stringify(data.preview_videos) : null,
+        preview_videos: data.preview_videos?.length
+          ? JSON.stringify(data.preview_videos)
+          : null,
         model_3d_url: effective3dUrl,
         model_3d_filename: effective3dFilename,
         model_3d_format: effective3dFormat,
@@ -104,15 +161,23 @@ export class ProductRepository implements IProductRepository {
         creator_id: data.creator_id ? Number(data.creator_id) : null,
       },
       include: {
-        creator: { select: { user_id: true, username: true, avatar_url: true } },
-        category: { include: { parent: { select: { category_id: true, name: true, slug: true } } } },
+        creator: {
+          select: { user_id: true, username: true, avatar_url: true },
+        },
+        category: {
+          include: {
+            parent: { select: { category_id: true, name: true, slug: true } },
+          },
+        },
       },
     });
 
     return this.mapToProduct(product);
   }
 
-  public async findAll(query?: IProductQueryDTO): Promise<{ products: IProduct[]; total: number }> {
+  public async findAll(
+    query?: IProductQueryDTO,
+  ): Promise<{ products: IProduct[]; total: number }> {
     const where: Prisma.ProductWhereInput = {};
 
     if (query?.status) {
@@ -128,7 +193,14 @@ export class ProductRepository implements IProductRepository {
     if (query?.category_id) {
       // Categoria principal traz também os produtos das suas subcategorias.
       const categoryId = Number(query.category_id);
-      where.AND = [{ OR: [{ category_id: categoryId }, { category: { parent_id: categoryId } }] }];
+      where.AND = [
+        {
+          OR: [
+            { category_id: categoryId },
+            { category: { parent_id: categoryId } },
+          ],
+        },
+      ];
     }
     if (query?.creator_id) {
       where.creator_id = query.creator_id;
@@ -143,19 +215,22 @@ export class ProductRepository implements IProductRepository {
       ];
     }
 
-    if (typeof query?.minPrice === 'number' || typeof query?.maxPrice === 'number') {
+    if (
+      typeof query?.minPrice === 'number' ||
+      typeof query?.maxPrice === 'number'
+    ) {
       where.price = {};
-      if (typeof query?.minPrice === 'number') 
-        where.price.gte = query.minPrice;
-      if (typeof query?.maxPrice === 'number'
-      ) 
-        where.price.lte = query.maxPrice;
+      if (typeof query?.minPrice === 'number') where.price.gte = query.minPrice;
+      if (typeof query?.maxPrice === 'number') where.price.lte = query.maxPrice;
     }
 
-    const limit = query?.limit && query.limit > 0 ? Math.min(Number(query.limit), 100) : 10;
+    const limit =
+      query?.limit && query.limit > 0 ? Math.min(Number(query.limit), 100) : 10;
     const offset = query?.offset && query.offset > 0 ? query.offset : 0;
 
-    let orderBy: Prisma.ProductOrderByWithRelationInput = { created_at: 'desc' };
+    let orderBy: Prisma.ProductOrderByWithRelationInput = {
+      created_at: 'desc',
+    };
     if (query?.sortBy === 'oldest') orderBy = { created_at: 'asc' };
     else if (query?.sortBy === 'price_asc') orderBy = { price: 'asc' };
     else if (query?.sortBy === 'price_desc') orderBy = { price: 'desc' };
@@ -180,11 +255,18 @@ export class ProductRepository implements IProductRepository {
             created_at: true,
           },
         },
-        category: { include: { parent: { select: { category_id: true, name: true, slug: true } } } },
+        category: {
+          include: {
+            parent: { select: { category_id: true, name: true, slug: true } },
+          },
+        },
       },
     });
 
-    const [products, total] = await Promise.all([productsQuery, prisma.product.count({ where })]);
+    const [products, total] = await Promise.all([
+      productsQuery,
+      prisma.product.count({ where }),
+    ]);
 
     return {
       products: products.map((p) => this.mapToProduct(p)),
@@ -208,80 +290,161 @@ export class ProductRepository implements IProductRepository {
             created_at: true,
           },
         },
-        category: { include: { parent: { select: { category_id: true, name: true, slug: true } } } },
+        category: {
+          include: {
+            parent: { select: { category_id: true, name: true, slug: true } },
+          },
+        },
       },
     });
 
     return product ? this.mapToProduct(product) : null;
   }
 
-  public async updateProduct(id: number, data: IUpdateProductDTO): Promise<IProduct> {
-    const effectiveThumb = data.thumbnail_url !== undefined
-      ? (data.thumbnail_url ? data.thumbnail_url.trim() : null)
-      : undefined;
-    const effectiveFront = data.image_front_url !== undefined
-      ? (data.image_front_url ? data.image_front_url.trim() : null)
-      : undefined;
+  public async updateProduct(
+    id: number,
+    data: IUpdateProductDTO,
+  ): Promise<IProduct> {
+    const effectiveThumb =
+      data.thumbnail_url !== undefined
+        ? data.thumbnail_url
+          ? data.thumbnail_url.trim()
+          : null
+        : undefined;
+    const effectiveFront =
+      data.image_front_url !== undefined
+        ? data.image_front_url
+          ? data.image_front_url.trim()
+          : null
+        : undefined;
 
-    const finalThumb = effectiveThumb !== undefined ? effectiveThumb : (effectiveFront || undefined);
-    const finalFront = effectiveFront !== undefined ? effectiveFront : (effectiveThumb || undefined);
+    const finalThumb =
+      effectiveThumb !== undefined
+        ? effectiveThumb
+        : effectiveFront || undefined;
+    const finalFront =
+      effectiveFront !== undefined
+        ? effectiveFront
+        : effectiveThumb || undefined;
 
-    const first3dFile = Array.isArray(data.model_3d_files) && data.model_3d_files.length > 0 ? data.model_3d_files[0] : null;
+    const first3dFile =
+      Array.isArray(data.model_3d_files) && data.model_3d_files.length > 0
+        ? data.model_3d_files[0]
+        : null;
 
     const product = await prisma.product.update({
       where: { item_id: id, status: { not: 'reserved' } },
       include: {
-        creator: { select: { user_id: true, username: true, avatar_url: true } },
-        category: { include: { parent: { select: { category_id: true, name: true, slug: true } } } },
+        creator: {
+          select: { user_id: true, username: true, avatar_url: true },
+        },
+        category: {
+          include: {
+            parent: { select: { category_id: true, name: true, slug: true } },
+          },
+        },
       },
       data: {
         title: data.title ? data.title.trim() : undefined,
         description: data.description ? data.description.trim() : undefined,
         price: data.price,
-        currency: data.currency ? data.currency.trim().toUpperCase() : undefined,
-        roblox_asset_id: data.roblox_asset_id ? data.roblox_asset_id.trim() : undefined,
+        currency: data.currency
+          ? data.currency.trim().toUpperCase()
+          : undefined,
+        roblox_asset_id: data.roblox_asset_id
+          ? data.roblox_asset_id.trim()
+          : undefined,
         asset_type: data.asset_type,
         thumbnail_url: finalThumb,
         image_front_url: finalFront,
-        image_back_url: data.image_back_url !== undefined ? (data.image_back_url ? data.image_back_url.trim() : null) : undefined,
-        image_left_url: data.image_left_url !== undefined ? (data.image_left_url ? data.image_left_url.trim() : null) : undefined,
-        image_right_url: data.image_right_url !== undefined ? (data.image_right_url ? data.image_right_url.trim() : null) : undefined,
-        preview_images: data.preview_images !== undefined
-          ? (data.preview_images
-            ? (typeof data.preview_images === 'string'
-              ? data.preview_images
-              : JSON.stringify(data.preview_images))
-            : null)
-          : undefined,
-        preview_videos: data.preview_videos === undefined ? undefined
-          : data.preview_videos?.length ? JSON.stringify(data.preview_videos) : null,
-        model_3d_url: data.model_3d_url !== undefined
-          ? (data.model_3d_url ? data.model_3d_url.trim() : null)
-          : (first3dFile ? first3dFile.url : undefined),
-        model_3d_filename: data.model_3d_filename !== undefined
-          ? (data.model_3d_filename ? data.model_3d_filename.trim() : null)
-          : (first3dFile ? first3dFile.filename : undefined),
-        model_3d_format: data.model_3d_format !== undefined
-          ? (data.model_3d_format ? data.model_3d_format.trim().toLowerCase() : null)
-          : (first3dFile ? (first3dFile.format?.toLowerCase() || null) : undefined),
-        model_3d_filesize: data.model_3d_filesize !== undefined
-          ? data.model_3d_filesize
-          : (first3dFile ? (first3dFile.filesize ?? null) : undefined),
-        model_3d_files: data.model_3d_files !== undefined
-          ? (data.model_3d_files
-            ? (typeof data.model_3d_files === 'string'
-              ? data.model_3d_files
-              : JSON.stringify(data.model_3d_files))
-            : null)
-          : undefined,
+        image_back_url:
+          data.image_back_url !== undefined
+            ? data.image_back_url
+              ? data.image_back_url.trim()
+              : null
+            : undefined,
+        image_left_url:
+          data.image_left_url !== undefined
+            ? data.image_left_url
+              ? data.image_left_url.trim()
+              : null
+            : undefined,
+        image_right_url:
+          data.image_right_url !== undefined
+            ? data.image_right_url
+              ? data.image_right_url.trim()
+              : null
+            : undefined,
+        preview_images:
+          data.preview_images !== undefined
+            ? data.preview_images
+              ? typeof data.preview_images === 'string'
+                ? data.preview_images
+                : JSON.stringify(data.preview_images)
+              : null
+            : undefined,
+        preview_videos:
+          data.preview_videos === undefined
+            ? undefined
+            : data.preview_videos?.length
+              ? JSON.stringify(data.preview_videos)
+              : null,
+        model_3d_url:
+          data.model_3d_url !== undefined
+            ? data.model_3d_url
+              ? data.model_3d_url.trim()
+              : null
+            : first3dFile
+              ? first3dFile.url
+              : undefined,
+        model_3d_filename:
+          data.model_3d_filename !== undefined
+            ? data.model_3d_filename
+              ? data.model_3d_filename.trim()
+              : null
+            : first3dFile
+              ? first3dFile.filename
+              : undefined,
+        model_3d_format:
+          data.model_3d_format !== undefined
+            ? data.model_3d_format
+              ? data.model_3d_format.trim().toLowerCase()
+              : null
+            : first3dFile
+              ? first3dFile.format?.toLowerCase() || null
+              : undefined,
+        model_3d_filesize:
+          data.model_3d_filesize !== undefined
+            ? data.model_3d_filesize
+            : first3dFile
+              ? (first3dFile.filesize ?? null)
+              : undefined,
+        model_3d_files:
+          data.model_3d_files !== undefined
+            ? data.model_3d_files
+              ? typeof data.model_3d_files === 'string'
+                ? data.model_3d_files
+                : JSON.stringify(data.model_3d_files)
+              : null
+            : undefined,
         status: data.status,
         tags: data.tags
           ? typeof data.tags === 'string'
             ? data.tags
             : JSON.stringify(data.tags)
           : undefined,
-        category_id: data.category_id !== undefined ? (data.category_id ? Number(data.category_id) : null) : undefined,
-        creator_id: data.creator_id !== undefined ? (data.creator_id ? Number(data.creator_id) : null) : undefined,
+        category_id:
+          data.category_id !== undefined
+            ? data.category_id
+              ? Number(data.category_id)
+              : null
+            : undefined,
+        creator_id:
+          data.creator_id !== undefined
+            ? data.creator_id
+              ? Number(data.creator_id)
+              : null
+            : undefined,
       },
     });
 
@@ -312,7 +475,8 @@ export class ProductRepository implements IProductRepository {
       return {
         deleted: true,
         archived: true,
-        message: 'Produto arquivado com sucesso (mantido no banco para preservar histórico de compras existentes).',
+        message:
+          'Produto arquivado com sucesso (mantido no banco para preservar histórico de compras existentes).',
       };
     }
 
@@ -342,7 +506,9 @@ export class ProductRepository implements IProductRepository {
           if (Array.isArray(previews)) {
             previews.forEach((pUrl: string) => checkAndAdd(pUrl));
           }
-        } catch { }
+        } catch {
+          /* JSON inválido: mantém o valor padrão */
+        }
       }
 
       for (const fPath of filesToRemove) {
@@ -361,16 +527,22 @@ export class ProductRepository implements IProductRepository {
     };
   }
 
-  private mapToProduct(product: any): IProduct {
-    const parsedFiles = this.tryParseJson(product.model_3d_files);
+  private mapToProduct(product: ProductRecord): IProduct {
+    const parsedFiles = this.tryParseJson<IProduct3DFile[]>(
+      product.model_3d_files,
+    );
     let effective3dFiles = parsedFiles;
-    if ((!effective3dFiles || (Array.isArray(effective3dFiles) && effective3dFiles.length === 0)) && product.model_3d_url) {
+    if (
+      (!effective3dFiles ||
+        (Array.isArray(effective3dFiles) && effective3dFiles.length === 0)) &&
+      product.model_3d_url
+    ) {
       effective3dFiles = [
         {
           url: product.model_3d_url,
           filename: product.model_3d_filename || 'modelo_3d',
           format: product.model_3d_format || '3d',
-          filesize: product.model_3d_filesize || null,
+          filesize: product.model_3d_filesize || undefined,
         },
       ];
     }
@@ -392,8 +564,9 @@ export class ProductRepository implements IProductRepository {
       image_back_url: product.image_back_url,
       image_left_url: product.image_left_url,
       image_right_url: product.image_right_url,
-      preview_images: this.tryParseJson(product.preview_images),
-      preview_videos: this.tryParseJson(product.preview_videos),
+      preview_images: this.tryParseJson<string[]>(product.preview_images),
+      preview_videos: this.tryParseJson<string[]>(product.preview_videos) as
+        string[] | null,
       // 3d model
       model_3d_url: product.model_3d_url,
       model_3d_filename: product.model_3d_filename,
@@ -402,44 +575,45 @@ export class ProductRepository implements IProductRepository {
       model_3d_files: effective3dFiles,
 
       status: product.status as ProductStatus,
-      tags: this.tryParseJson(product.tags),
+      tags: this.tryParseJson<string[]>(product.tags),
       created_at: product.created_at,
       updated_at: product.updated_at,
       creator: product.creator
         ? {
-          user_id: product.creator.user_id,
-          username: product.creator.username,
-          avatar_url: product.creator.avatar_url,
-          banner_url: (product.creator as any).banner_url ?? null,
-          bio: (product.creator as any).bio ?? null,
-          roblox_user_id: (product.creator as any).roblox_user_id ?? null,
-          roblox_profile_url: (product.creator as any).roblox_profile_url ?? null,
-          created_at: (product.creator as any).created_at ?? null,
-        }
+            user_id: product.creator.user_id,
+            username: product.creator.username,
+            avatar_url: product.creator.avatar_url,
+            banner_url: product.creator.banner_url ?? null,
+            bio: product.creator.bio ?? null,
+            roblox_user_id: product.creator.roblox_user_id ?? null,
+            roblox_profile_url: product.creator.roblox_profile_url ?? null,
+            created_at: product.creator.created_at ?? null,
+          }
         : null,
       category: product.category
         ? {
-          category_id: product.category.category_id,
-          parent_id: product.category.parent_id ?? null,
-          parent: product.category.parent ?? null,
-          created_by: product.category.created_by ?? null,
-          name: product.category.name,
-          slug: product.category.slug,
-          asset_type: product.category.asset_type,
-          description: product.category.description,
-          icon_url: product.category.icon_url,
-          status: product.category.status,
-          created_at: product.category.created_at,
-          updated_at: product.category.updated_at,
-        }
+            category_id: product.category.category_id,
+            parent_id: product.category.parent_id ?? null,
+            parent: product.category.parent ?? null,
+            created_by: product.category.created_by ?? null,
+            name: product.category.name,
+            slug: product.category.slug,
+            asset_type: product.category.asset_type,
+            description: product.category.description,
+            icon_url: product.category.icon_url,
+            status: product.category.status,
+            created_at: product.category.created_at,
+            updated_at: product.category.updated_at,
+          }
         : null,
     };
   }
 
-  private tryParseJson(value?: string | null): any {
+  /** Converte colunas JSON (texto) do banco; devolve o texto original se não for JSON válido. */
+  private tryParseJson<T>(value?: string | null): T | string | null {
     if (!value) return null;
     try {
-      return JSON.parse(value);
+      return JSON.parse(value) as T;
     } catch {
       return value;
     }

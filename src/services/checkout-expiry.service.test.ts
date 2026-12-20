@@ -6,10 +6,17 @@ const { findOrders, asaasCall, settle, AsaasErrorMock } = vi.hoisted(() => {
       super('asaas');
     }
   }
-  return { findOrders: vi.fn(), asaasCall: vi.fn(), settle: vi.fn(), AsaasErrorMock };
+  return {
+    findOrders: vi.fn(),
+    asaasCall: vi.fn(),
+    settle: vi.fn(),
+    AsaasErrorMock,
+  };
 });
 
-vi.mock('../lib/prisma.js', () => ({ prisma: { order: { findMany: findOrders } } }));
+vi.mock('../lib/prisma.js', () => ({
+  prisma: { order: { findMany: findOrders } },
+}));
 vi.mock('../lib/asaas.js', () => ({
   asaas: asaasCall,
   AsaasError: AsaasErrorMock,
@@ -29,7 +36,11 @@ import {
 } from './checkout-expiry.service.js';
 
 const now = new Date('2026-12-10T12:00:00Z');
-const order = (id: number, minutesAgo: number, checkout: string | null = `chk_${id}`) => ({
+const order = (
+  id: number,
+  minutesAgo: number,
+  checkout: string | null = `chk_${id}`,
+) => ({
   order_id: id,
   asaas_checkout_id: checkout,
   created_at: new Date(now.getTime() - minutesAgo * 60_000),
@@ -49,7 +60,9 @@ describe('prazo da reserva', () => {
   });
 
   it('só libera depois do prazo do checkout mais 5 minutos de folga', () => {
-    expect(reservationDeadline(now).toISOString()).toBe('2026-12-10T11:25:00.000Z');
+    expect(reservationDeadline(now).toISOString()).toBe(
+      '2026-12-10T11:25:00.000Z',
+    );
   });
 });
 
@@ -59,10 +72,17 @@ describe('pedidos sem pagamento', () => {
     asaasCall.mockResolvedValue({ status: 'CANCELED' });
 
     expect(await expireStaleCheckouts(now)).toBe(1);
-    expect(asaasCall).toHaveBeenCalledWith('/checkouts/chk_1/cancel', '$aact_test', {});
+    expect(asaasCall).toHaveBeenCalledWith(
+      '/checkouts/chk_1/cancel',
+      '$aact_test',
+      {},
+    );
     expect(settle).toHaveBeenCalledWith(1, 'cancelled');
     // Pedidos da Stripe ficam de fora (expiram pela própria Stripe).
-    expect(findOrders.mock.calls[0]?.[0].where).toMatchObject({ status: 'pending', stripe_session_id: null });
+    expect(findOrders.mock.calls[0]?.[0].where).toMatchObject({
+      status: 'pending',
+      stripe_session_id: null,
+    });
   });
 
   it('conclui o pedido se o Asaas disser que já foi pago', async () => {
@@ -75,7 +95,9 @@ describe('pedidos sem pagamento', () => {
 
   it('checkout que não existe mais no Asaas é liberado; erro desconhecido espera a próxima rodada', async () => {
     findOrders.mockResolvedValue([order(3, 40), order(4, 40)]);
-    asaasCall.mockRejectedValueOnce(new AsaasErrorMock(404)).mockRejectedValueOnce(new AsaasErrorMock(400));
+    asaasCall
+      .mockRejectedValueOnce(new AsaasErrorMock(404))
+      .mockRejectedValueOnce(new AsaasErrorMock(400));
 
     expect(await expireStaleCheckouts(now)).toBe(1);
     expect(settle).toHaveBeenCalledTimes(1);
@@ -105,7 +127,11 @@ describe('cliente abandonou o checkout', () => {
     asaasCall.mockResolvedValue({ status: 'CANCELED' });
 
     expect(await cancelBuyerPendingOrders(42, { orderId: 7 })).toBe(1);
-    expect(findOrders.mock.calls[0]?.[0].where).toMatchObject({ buyer_id: 42, order_id: 7, status: 'pending' });
+    expect(findOrders.mock.calls[0]?.[0].where).toMatchObject({
+      buyer_id: 42,
+      order_id: 7,
+      status: 'pending',
+    });
     expect(settle).toHaveBeenCalledWith(7, 'cancelled');
   });
 });

@@ -12,11 +12,31 @@ vi.mock('../lib/prisma.js', () => ({
   },
 }));
 
-import { canUsersMessage, nextStatusFor, retryAvailableAt, REQUEST_COOLDOWN_DAYS } from './follow.service.js';
+import {
+  canUsersMessage,
+  nextStatusFor,
+  retryAvailableAt,
+  REQUEST_COOLDOWN_DAYS,
+} from './follow.service.js';
 
-const client = { user_id: 10, role: 'buyer', masterrole: false, status: 'active' };
-const seller = { user_id: 20, role: 'creator', masterrole: false, status: 'active' };
-const master = { user_id: 30, role: 'creator', masterrole: true, status: 'active' };
+const client = {
+  user_id: 10,
+  role: 'buyer',
+  masterrole: false,
+  status: 'active',
+};
+const seller = {
+  user_id: 20,
+  role: 'creator',
+  masterrole: false,
+  status: 'active',
+};
+const master = {
+  user_id: 30,
+  role: 'creator',
+  masterrole: true,
+  status: 'active',
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -84,8 +104,14 @@ describe('respostas do vendedor', () => {
     const now = new Date('2026-12-10T12:00:00Z');
     const yesterday = new Date('2026-12-09T12:00:00Z');
     const longAgo = new Date('2026-11-01T12:00:00Z');
-    expect(retryAvailableAt({ status: 'rejected', updated_at: yesterday }, now)).not.toBeNull();
-    expect(retryAvailableAt({ status: 'rejected', updated_at: longAgo }, now)).toBeNull();
-    expect(retryAvailableAt({ status: 'pending', updated_at: yesterday }, now)).toBeNull();
+    expect(
+      retryAvailableAt({ status: 'rejected', updated_at: yesterday }, now),
+    ).not.toBeNull();
+    expect(
+      retryAvailableAt({ status: 'rejected', updated_at: longAgo }, now),
+    ).toBeNull();
+    expect(
+      retryAvailableAt({ status: 'pending', updated_at: yesterday }, now),
+    ).toBeNull();
   });
 });

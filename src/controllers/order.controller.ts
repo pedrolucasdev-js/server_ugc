@@ -1,5 +1,9 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
-import { ICreateOrderDTO, IOrder, IOrderItem } from '../interfaces/order.interface.js';
+import {
+  ICreateOrderDTO,
+  IOrder,
+  IOrderItem,
+} from '../interfaces/order.interface.js';
 import { INotification } from '../interfaces/notification.interface.js';
 import { IApiResponse } from '../interfaces/http.interface.js';
 import { OrderService } from '../services/order.service.js';
@@ -18,11 +22,13 @@ export class OrderController {
    */
   public checkout = async (
     request: FastifyRequest<{ Body: ICreateOrderDTO }>,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const userId = this.getAuthUserId(request);
     if (!userId) {
-      throw AppError.unauthorized('Você precisa estar logado para finalizar uma compra.');
+      throw AppError.unauthorized(
+        'Você precisa estar logado para finalizar uma compra.',
+      );
     }
 
     const order = await this.orderService.checkout(userId, request.body);
@@ -42,7 +48,7 @@ export class OrderController {
    */
   public myOrders = async (
     request: FastifyRequest,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const userId = this.getAuthUserId(request);
     if (!userId) {
@@ -65,7 +71,7 @@ export class OrderController {
    */
   public sellerSales = async (
     request: FastifyRequest,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const userId = this.getAuthUserId(request);
     if (!userId) {
@@ -88,7 +94,7 @@ export class OrderController {
    */
   public sellerAnalytics = async (
     request: FastifyRequest,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const userId = this.getAuthUserId(request);
     if (!userId) {
@@ -97,7 +103,7 @@ export class OrderController {
 
     const analytics = await this.orderService.getSellerAnalytics(userId);
 
-    const response: IApiResponse<any> = {
+    const response: IApiResponse<typeof analytics> = {
       success: true,
       data: analytics,
       timestamp: new Date().toISOString(),
@@ -111,7 +117,7 @@ export class OrderController {
    */
   public listNotifications = async (
     request: FastifyRequest,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const userId = this.getAuthUserId(request);
     if (!userId) {
@@ -134,7 +140,7 @@ export class OrderController {
    */
   public markAsRead = async (
     request: FastifyRequest<{ Params: { id: string } }>,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const userId = this.getAuthUserId(request);
     const id = Number(request.params.id);
@@ -155,7 +161,7 @@ export class OrderController {
    */
   public markAllAsRead = async (
     request: FastifyRequest,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const userId = this.getAuthUserId(request);
 
@@ -179,7 +185,7 @@ export class OrderController {
       Params: { id: string };
       Body?: { order_item_id?: number };
     }>,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const userId = this.getAuthUserId(request);
     const orderId = Number(request.params.id);
@@ -189,7 +195,8 @@ export class OrderController {
 
     const response: IApiResponse<{ downloaded: boolean }> = {
       success: true,
-      message: 'Download registrado. Conforme as regras de ativos digitais, o direito ao reembolso foi revogado.',
+      message:
+        'Download registrado. Conforme as regras de ativos digitais, o direito ao reembolso foi revogado.',
       data: { downloaded: true },
       timestamp: new Date().toISOString(),
     };

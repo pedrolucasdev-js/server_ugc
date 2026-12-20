@@ -1,0 +1,9 @@
+dist/
+node_modules/
+coverage/
+uploads/
+.clamav/
+.upload-staging/
+.upload-owners/
+prisma/migrations/
+package-lock.json

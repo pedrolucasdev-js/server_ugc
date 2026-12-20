@@ -1,15 +1,55 @@
-import { allocateDiscount, evaluateCoupon } from '../services/coupon.service.js';
+import {
+  allocateDiscount,
+  evaluateCoupon,
+} from '../services/coupon.service.js';
 import crypto from 'node:crypto';
 import { prisma } from '../lib/prisma.js';
-import { ICreateOrderDTO, IOrder, IOrderItem } from '../interfaces/order.interface.js';
+import {
+  ICreateOrderDTO,
+  IOrder,
+  IOrderItem,
+} from '../interfaces/order.interface.js';
 import { INotification } from '../interfaces/notification.interface.js';
 import { AppError } from '../errors/app-error.js';
 import { settingsRepository } from './settings.repository.js';
+import type { Order, OrderItem, Product } from '@prisma/client';
+
+type UserSummary = {
+  user_id: number;
+  username: string;
+  avatar_url: string | null;
+};
+type OrderItemRecord = OrderItem & {
+  product?: Product | null;
+  seller?: UserSummary | null;
+};
+type OrderRecord = Order & {
+  buyer?: (UserSummary & { email: string }) | null;
+  items?: OrderItemRecord[];
+};
+type BestSeller = {
+  productId: number;
+  title: string;
+  thumbnailUrl: string | null;
+  assetType: string;
+  price: number;
+  totalQuantity: number;
+  totalRevenue: number;
+  totalRobux: number;
+  orderCount: number;
+  percentage: number;
+};
 
 type OrderPayment =
   | { asaasPending: true; expectedTotalCents?: number; couponCode?: string }
   | { stripePending: true; expectedTotalCents: number }
-  | { stripeSessionId: string; stripePaymentIntentId?: string; totalCents: number; feeCents: number; unitPrices?: Map<number, number> };
+  | {
+      stripeSessionId: string;
+      stripePaymentIntentId?: string;
+      totalCents: number;
+      feeCents: number;
+      unitPrices?: Map<number, number>;
+    };
 
 export class OrderRepository {
   public async createOrder(
@@ -31,13 +71,25 @@ export class OrderRepository {
     }
 
     const productIds = dto.items.map((i) => i.product_id);
-    const pending = Boolean(payment && ('asaasPending' in payment || 'stripePending' in payment));
+    const pending = Boolean(
+      payment && ('asaasPending' in payment || 'stripePending' in payment),
+    );
     const dbProducts = await prisma.product.findMany({
-      where: { item_id: { in: productIds }, ...(!(payment && 'stripeSessionId' in payment) ? { status: 'published' } : {}) },
+      where: {
+        item_id: { in: productIds },
+        ...(!(payment && 'stripeSessionId' in payment)
+          ? { status: 'published' }
+          : {}),
+      },
     });
 
-    if (dbProducts.length === 0 || dbProducts.length !== new Set(productIds).size) {
-      throw AppError.badRequest('Nenhum produto válido encontrado para compra.');
+    if (
+      dbProducts.length === 0 ||
+      dbProducts.length !== new Set(productIds).size
+    ) {
+      throw AppError.badRequest(
+        'Nenhum produto válido encontrado para compra.',
+      );
     }
 
     let subtotalCents = 0;
@@ -58,15 +110,19 @@ export class OrderRepository {
       if (!prod) continue;
 
       const qty = Math.max(1, item.quantity || 1);
-      const unitCents = payment && 'stripeSessionId' in payment
-        ? payment.unitPrices?.get(prod.item_id) ?? Math.round(Number(prod.price) * 100)
-        : Math.round(Number(prod.price) * 100);
+      const unitCents =
+        payment && 'stripeSessionId' in payment
+          ? (payment.unitPrices?.get(prod.item_id) ??
+            Math.round(Number(prod.price) * 100))
+          : Math.round(Number(prod.price) * 100);
       const priceNum = unitCents / 100;
       if (!Number.isSafeInteger(unitCents) || unitCents < 0) {
         throw AppError.conflict('O produto possui um preço inválido.');
       }
       if (unitCents !== 0 && !payment) {
-        throw AppError.conflict('Use o checkout de pagamento para comprar produtos pagos.');
+        throw AppError.conflict(
+          'Use o checkout de pagamento para comprar produtos pagos.',
+        );
       }
       const robuxNum = Number(prod.price);
 
@@ -86,37 +142,63 @@ export class OrderRepository {
 
     let feeCents = 0;
     let totalCents = subtotalCents;
-    let coupon: { coupon: { coupon_id: number }; discountCents: number } | null = null;
+    let coupon: {
+      coupon: { coupon_id: number };
+      discountCents: number;
+    } | null = null;
     if (payment && 'stripeSessionId' in payment) {
       feeCents = payment.feeCents;
       totalCents = payment.totalCents;
-    } else if (payment && ('asaasPending' in payment || 'stripePending' in payment)) {
-      if (subtotalCents <= 0) throw AppError.conflict('Use a opção de concluir pedido grátis.');
+    } else if (
+      payment &&
+      ('asaasPending' in payment || 'stripePending' in payment)
+    ) {
+      if (subtotalCents <= 0)
+        throw AppError.conflict('Use a opção de concluir pedido grátis.');
       feeCents = await settingsRepository.getFixedFeeCents();
       totalCents += feeCents;
       if ('couponCode' in payment && payment.couponCode) {
         // O desconto sai do valor dos produtos (do vendedor); a taxa da plataforma não muda.
-        coupon = await evaluateCoupon(payment.couponCode, buyerId, subtotalCents);
+        coupon = await evaluateCoupon(
+          payment.couponCode,
+          buyerId,
+          subtotalCents,
+        );
         totalCents -= coupon.discountCents;
       }
-      if (payment.expectedTotalCents !== undefined && payment.expectedTotalCents !== totalCents) {
-        throw AppError.conflict('O total do pedido mudou. Confira o valor atualizado antes de pagar.');
+      if (
+        payment.expectedTotalCents !== undefined &&
+        payment.expectedTotalCents !== totalCents
+      ) {
+        throw AppError.conflict(
+          'O total do pedido mudou. Confira o valor atualizado antes de pagar.',
+        );
       }
     }
 
     const transactionCode = `TX-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
 
     const discountCents = coupon?.discountCents ?? 0;
-    const itemDiscounts = allocateDiscount(itemsToCreate.map((item) => item.lineCents), discountCents);
+    const itemDiscounts = allocateDiscount(
+      itemsToCreate.map((item) => item.lineCents),
+      discountCents,
+    );
 
     const createdOrder = await prisma.$transaction(async (tx) => {
       if (coupon && payment && 'couponCode' in payment) {
         // Trava o cupom e confere os limites de uso de novo, evitando que dois
         // checkouts simultâneos passem do limite.
         await tx.$queryRaw`SELECT coupon_id FROM coupons WITH (UPDLOCK, HOLDLOCK) WHERE coupon_id = ${coupon.coupon.coupon_id}`;
-        const again = await evaluateCoupon(payment.couponCode, buyerId, subtotalCents, tx);
+        const again = await evaluateCoupon(
+          payment.couponCode,
+          buyerId,
+          subtotalCents,
+          tx,
+        );
         if (again.discountCents !== discountCents) {
-          throw AppError.conflict('O desconto do cupom mudou. Confira o valor atualizado antes de pagar.');
+          throw AppError.conflict(
+            'O desconto do cupom mudou. Confira o valor atualizado antes de pagar.',
+          );
         }
       }
 
@@ -124,7 +206,8 @@ export class OrderRepository {
         where: { item_id: { in: productIds }, status: 'published' },
         data: { status: pending ? 'reserved' : 'sold' },
       });
-      if (claimed.count !== productIds.length) throw AppError.conflict('Um ou mais itens estão indisponíveis.');
+      if (claimed.count !== productIds.length)
+        throw AppError.conflict('Um ou mais itens estão indisponíveis.');
 
       const order = await tx.order.create({
         data: {
@@ -136,8 +219,14 @@ export class OrderRepository {
           total_robux: totalRobux,
           currency: 'BRL',
           status: pending ? 'pending' : 'completed',
-          stripe_session_id: payment && 'stripeSessionId' in payment ? payment.stripeSessionId : undefined,
-          stripe_payment_intent_id: payment && 'stripeSessionId' in payment ? payment.stripePaymentIntentId : undefined,
+          stripe_session_id:
+            payment && 'stripeSessionId' in payment
+              ? payment.stripeSessionId
+              : undefined,
+          stripe_payment_intent_id:
+            payment && 'stripeSessionId' in payment
+              ? payment.stripePaymentIntentId
+              : undefined,
           transaction_code: transactionCode,
           items: {
             create: itemsToCreate.map((item, index) => ({
@@ -154,18 +243,27 @@ export class OrderRepository {
           items: {
             include: {
               product: true,
-              seller: { select: { user_id: true, username: true, avatar_url: true } },
+              seller: {
+                select: { user_id: true, username: true, avatar_url: true },
+              },
             },
           },
-          buyer: { select: { user_id: true, username: true, email: true, avatar_url: true } },
+          buyer: {
+            select: {
+              user_id: true,
+              username: true,
+              email: true,
+              avatar_url: true,
+            },
+          },
         },
       });
 
-
-      if (pending) await tx.product.updateMany({
-        where: { item_id: { in: productIds }, status: 'reserved' },
-        data: { reserved_order_id: order.order_id },
-      });
+      if (pending)
+        await tx.product.updateMany({
+          where: { item_id: { in: productIds }, status: 'reserved' },
+          data: { reserved_order_id: order.order_id },
+        });
 
       for (const item of order.status === 'completed' ? itemsToCreate : []) {
         if (item.seller_id && item.seller_id !== buyerId) {
@@ -188,8 +286,12 @@ export class OrderRepository {
     return this.mapToOrder(createdOrder);
   }
 
-  public async settleReservedOrder(orderId: number, nextStatus: 'completed' | 'cancelled', paymentIntentId?: string) {
-    await prisma.$transaction(async tx => {
+  public async settleReservedOrder(
+    orderId: number,
+    nextStatus: 'completed' | 'cancelled',
+    paymentIntentId?: string,
+  ) {
+    await prisma.$transaction(async (tx) => {
       const changed = await tx.order.updateMany({
         where: { order_id: orderId, status: 'pending' },
         data: { status: nextStatus, stripe_payment_intent_id: paymentIntentId },
@@ -198,26 +300,43 @@ export class OrderRepository {
 
       const items = await tx.orderItem.findMany({
         where: { order_id: orderId },
-        select: { product_id: true, seller_id: true, order: { select: { buyer_id: true, transaction_code: true } } },
+        select: {
+          product_id: true,
+          seller_id: true,
+          order: { select: { buyer_id: true, transaction_code: true } },
+        },
       });
       await tx.product.updateMany({
         where: {
-          item_id: { in: items.map(item => item.product_id) },
+          item_id: { in: items.map((item) => item.product_id) },
           OR: [
             { status: 'reserved', reserved_order_id: orderId },
-            ...(nextStatus === 'completed' ? [{ status: 'published', reserved_order_id: null }] : []),
+            ...(nextStatus === 'completed'
+              ? [{ status: 'published', reserved_order_id: null }]
+              : []),
           ],
         },
-        data: { status: nextStatus === 'completed' ? 'sold' : 'published', reserved_order_id: null },
+        data: {
+          status: nextStatus === 'completed' ? 'sold' : 'published',
+          reserved_order_id: null,
+        },
       });
       if (nextStatus !== 'completed') return;
-      for (const sellerId of new Set(items.map(item => item.seller_id))) {
+      for (const sellerId of new Set(items.map((item) => item.seller_id))) {
         const order = items[0]?.order;
         if (sellerId && order && sellerId !== order.buyer_id) {
-          await tx.notification.create({ data: {
-            user_id: sellerId, order_id: orderId, type: 'sale', title: 'Venda confirmada',
-            message: 'Pagamento confirmado para o pedido ' + order.transaction_code + '.',
-          } });
+          await tx.notification.create({
+            data: {
+              user_id: sellerId,
+              order_id: orderId,
+              type: 'sale',
+              title: 'Venda confirmada',
+              message:
+                'Pagamento confirmado para o pedido ' +
+                order.transaction_code +
+                '.',
+            },
+          });
         }
       }
     });
@@ -229,31 +348,55 @@ export class OrderRepository {
    * (ex.: o cliente pagou no último instante). Se os produtos ainda estão na loja, o pedido
    * volta a valer; se outro cliente já os reservou, o master é avisado para reembolsar.
    */
-  public async recoverLatePayment(orderId: number): Promise<'completed' | 'needs_refund' | 'ignored'> {
+  public async recoverLatePayment(
+    orderId: number,
+  ): Promise<'completed' | 'needs_refund' | 'ignored'> {
     const unavailable = new Error('late-payment-items-unavailable');
     let code = '';
     try {
-      return await prisma.$transaction(async tx => {
+      return await prisma.$transaction(async (tx) => {
         const order = await tx.order.findUnique({
           where: { order_id: orderId },
-          select: { status: true, transaction_code: true, buyer_id: true, items: { select: { product_id: true, seller_id: true } } },
+          select: {
+            status: true,
+            transaction_code: true,
+            buyer_id: true,
+            items: { select: { product_id: true, seller_id: true } },
+          },
         });
         if (!order || order.status !== 'cancelled') return 'ignored' as const;
         code = order.transaction_code;
-        const productIds = order.items.map(item => item.product_id);
+        const productIds = order.items.map((item) => item.product_id);
         const claimed = await tx.product.updateMany({
-          where: { item_id: { in: productIds }, status: 'published', reserved_order_id: null },
+          where: {
+            item_id: { in: productIds },
+            status: 'published',
+            reserved_order_id: null,
+          },
           data: { status: 'sold' },
         });
         // Algum item já foi reservado/vendido para outro cliente: desfaz tudo.
         if (claimed.count !== productIds.length) throw unavailable;
-        await tx.order.update({ where: { order_id: orderId }, data: { status: 'completed' } });
-        for (const sellerId of new Set(order.items.map(item => item.seller_id))) {
+        await tx.order.update({
+          where: { order_id: orderId },
+          data: { status: 'completed' },
+        });
+        for (const sellerId of new Set(
+          order.items.map((item) => item.seller_id),
+        )) {
           if (sellerId && sellerId !== order.buyer_id) {
-            await tx.notification.create({ data: {
-              user_id: sellerId, order_id: orderId, type: 'sale', title: 'Venda confirmada',
-              message: 'Pagamento confirmado para o pedido ' + order.transaction_code + '.',
-            } });
+            await tx.notification.create({
+              data: {
+                user_id: sellerId,
+                order_id: orderId,
+                type: 'sale',
+                title: 'Venda confirmada',
+                message:
+                  'Pagamento confirmado para o pedido ' +
+                  order.transaction_code +
+                  '.',
+              },
+            });
           }
         }
         return 'completed' as const;
@@ -262,13 +405,22 @@ export class OrderRepository {
       if (error !== unavailable) throw error;
     }
     const masters = await prisma.user.findMany({
-      where: { status: 'active', OR: [{ role: 'admin' }, { masterrole: true }] },
+      where: {
+        status: 'active',
+        OR: [{ role: 'admin' }, { masterrole: true }],
+      },
       select: { user_id: true },
     });
     await prisma.notification.createMany({
-      data: masters.map(master => ({
-        user_id: master.user_id, order_id: orderId, type: 'system', title: 'Pagamento em pedido cancelado',
-        message: 'O pedido ' + code + ' foi pago depois de expirar e os itens já não estão disponíveis. Faça o reembolso pelo Asaas.',
+      data: masters.map((master) => ({
+        user_id: master.user_id,
+        order_id: orderId,
+        type: 'system',
+        title: 'Pagamento em pedido cancelado',
+        message:
+          'O pedido ' +
+          code +
+          ' foi pago depois de expirar e os itens já não estão disponíveis. Faça o reembolso pelo Asaas.',
       })),
     });
     return 'needs_refund';
@@ -282,10 +434,19 @@ export class OrderRepository {
         items: {
           include: {
             product: true,
-            seller: { select: { user_id: true, username: true, avatar_url: true } },
+            seller: {
+              select: { user_id: true, username: true, avatar_url: true },
+            },
           },
         },
-        buyer: { select: { user_id: true, username: true, email: true, avatar_url: true } },
+        buyer: {
+          select: {
+            user_id: true,
+            username: true,
+            email: true,
+            avatar_url: true,
+          },
+        },
       },
     });
 
@@ -299,44 +460,75 @@ export class OrderRepository {
         items: {
           include: {
             product: true,
-            seller: { select: { user_id: true, username: true, avatar_url: true } },
+            seller: {
+              select: { user_id: true, username: true, avatar_url: true },
+            },
           },
         },
-        buyer: { select: { user_id: true, username: true, email: true, avatar_url: true } },
+        buyer: {
+          select: {
+            user_id: true,
+            username: true,
+            email: true,
+            avatar_url: true,
+          },
+        },
       },
     });
 
     return order ? this.mapToOrder(order) : null;
   }
 
-  public async findOrderByStripeSession(sessionId: string): Promise<IOrder | null> {
+  public async findOrderByStripeSession(
+    sessionId: string,
+  ): Promise<IOrder | null> {
     const order = await prisma.order.findFirst({
       where: { stripe_session_id: sessionId },
       include: {
         items: {
           include: {
             product: true,
-            seller: { select: { user_id: true, username: true, avatar_url: true } },
+            seller: {
+              select: { user_id: true, username: true, avatar_url: true },
+            },
           },
         },
-        buyer: { select: { user_id: true, username: true, email: true, avatar_url: true } },
+        buyer: {
+          select: {
+            user_id: true,
+            username: true,
+            email: true,
+            avatar_url: true,
+          },
+        },
       },
     });
 
     return order ? this.mapToOrder(order) : null;
   }
 
-  public async findOrderByPaymentIntent(paymentIntentId: string): Promise<IOrder | null> {
+  public async findOrderByPaymentIntent(
+    paymentIntentId: string,
+  ): Promise<IOrder | null> {
     const order = await prisma.order.findFirst({
       where: { stripe_payment_intent_id: paymentIntentId },
       include: {
         items: {
           include: {
             product: true,
-            seller: { select: { user_id: true, username: true, avatar_url: true } },
+            seller: {
+              select: { user_id: true, username: true, avatar_url: true },
+            },
           },
         },
-        buyer: { select: { user_id: true, username: true, email: true, avatar_url: true } },
+        buyer: {
+          select: {
+            user_id: true,
+            username: true,
+            email: true,
+            avatar_url: true,
+          },
+        },
       },
     });
 
@@ -355,10 +547,19 @@ export class OrderRepository {
         items: {
           include: {
             product: true,
-            seller: { select: { user_id: true, username: true, avatar_url: true } },
+            seller: {
+              select: { user_id: true, username: true, avatar_url: true },
+            },
           },
         },
-        buyer: { select: { user_id: true, username: true, email: true, avatar_url: true } },
+        buyer: {
+          select: {
+            user_id: true,
+            username: true,
+            email: true,
+            avatar_url: true,
+          },
+        },
       },
     });
 
@@ -367,7 +568,14 @@ export class OrderRepository {
 
   public async findSalesBySeller(sellerId: number): Promise<IOrderItem[]> {
     const items = await prisma.orderItem.findMany({
-      where: { seller_id: sellerId, order: { status: { in: ['completed', 'refunded', 'refund_pending', 'payment_disputed'] } } },
+      where: {
+        seller_id: sellerId,
+        order: {
+          status: {
+            in: ['completed', 'refunded', 'refund_pending', 'payment_disputed'],
+          },
+        },
+      },
       orderBy: { created_at: 'desc' },
       include: {
         product: true,
@@ -376,13 +584,18 @@ export class OrderRepository {
             order_id: true,
             transaction_code: true,
             status: true,
-            buyer: { select: { user_id: true, username: true, avatar_url: true } },
+            buyer: {
+              select: { user_id: true, username: true, avatar_url: true },
+            },
           },
         },
       },
     });
 
-    return items.map((item) => ({ ...this.mapToOrderItem(item), order: item.order }));
+    return items.map((item) => ({
+      ...this.mapToOrderItem(item),
+      order: item.order,
+    }));
   }
 
   public async getSellerAnalytics(sellerId: number) {
@@ -393,7 +606,14 @@ export class OrderRepository {
         product: true,
         order: {
           include: {
-            buyer: { select: { user_id: true, username: true, email: true, avatar_url: true } },
+            buyer: {
+              select: {
+                user_id: true,
+                username: true,
+                email: true,
+                avatar_url: true,
+              },
+            },
           },
         },
       },
@@ -401,18 +621,25 @@ export class OrderRepository {
 
     const mappedItems = items.map((i) => this.mapToOrderItem(i));
     const totalOrders = new Set(mappedItems.map((it) => it.order_id)).size;
-    const totalItems = mappedItems.reduce((acc, it) => acc + (it.quantity || 1), 0);
+    const totalItems = mappedItems.reduce(
+      (acc, it) => acc + (it.quantity || 1),
+      0,
+    );
     // Receita do vendedor já descontando a parte dele nos cupons.
     const netRevenue = (it: IOrderItem) =>
-      (it.price_at_purchase || 0) * (it.quantity || 1) - (it.discount_amount || 0);
-    const totalRevenue = mappedItems.reduce((acc, it) => acc + netRevenue(it), 0);
+      (it.price_at_purchase || 0) * (it.quantity || 1) -
+      (it.discount_amount || 0);
+    const totalRevenue = mappedItems.reduce(
+      (acc, it) => acc + netRevenue(it),
+      0,
+    );
     const totalRobux = mappedItems.reduce(
       (acc, it) => acc + (it.robux_at_purchase || 0) * (it.quantity || 1),
-      0
+      0,
     );
     const averageTicket = totalOrders > 0 ? totalRevenue / totalOrders : 0;
 
-    const productMap = new Map<number, any>();
+    const productMap = new Map<number, BestSeller>();
     for (const it of mappedItems) {
       const pid = it.product_id;
       const existing = productMap.get(pid);
@@ -429,7 +656,8 @@ export class OrderRepository {
         productMap.set(pid, {
           productId: pid,
           title: it.product?.title || `Item #${pid}`,
-          thumbnailUrl: it.product?.thumbnail_url || (it.product as any)?.image_front_url || null,
+          thumbnailUrl:
+            it.product?.thumbnail_url || it.product?.image_front_url || null,
           assetType: it.product?.asset_type || 'other',
           price: it.product?.price || it.price_at_purchase,
           totalQuantity: qty,
@@ -442,39 +670,65 @@ export class OrderRepository {
     }
 
     const bestSellers = Array.from(productMap.values()).sort(
-      (a, b) => b.totalQuantity - a.totalQuantity
+      (a, b) => b.totalQuantity - a.totalQuantity,
     );
     bestSellers.forEach((item) => {
-      item.percentage = totalItems > 0 ? Math.round((item.totalQuantity / totalItems) * 100) : 0;
+      item.percentage =
+        totalItems > 0
+          ? Math.round((item.totalQuantity / totalItems) * 100)
+          : 0;
     });
 
     const dateMap = new Map<
       string,
-      { date: string; revenue: number; robux: number; orders: number; items: number }
+      {
+        date: string;
+        revenue: number;
+        robux: number;
+        orders: number;
+        items: number;
+      }
     >();
     for (const it of mappedItems) {
       const d = new Date(it.created_at);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-        d.getDate()
+        d.getDate(),
       ).padStart(2, '0')}`;
-      const existing = dateMap.get(key) || { date: key, revenue: 0, robux: 0, orders: 0, items: 0 };
+      const existing = dateMap.get(key) || {
+        date: key,
+        revenue: 0,
+        robux: 0,
+        orders: 0,
+        items: 0,
+      };
       existing.revenue += netRevenue(it);
       existing.robux += (it.robux_at_purchase || 0) * (it.quantity || 1);
       existing.items += it.quantity || 1;
       existing.orders += 1;
       dateMap.set(key, existing);
     }
-    const salesByDate = Array.from(dateMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+    const salesByDate = Array.from(dateMap.values()).sort((a, b) =>
+      a.date.localeCompare(b.date),
+    );
 
-    const categoryMap = new Map<string, { category: string; count: number; revenue: number }>();
+    const categoryMap = new Map<
+      string,
+      { category: string; count: number; revenue: number }
+    >();
     for (const it of mappedItems) {
       const cat = it.product?.asset_type || 'other';
-      const existing = categoryMap.get(cat) || { category: cat, count: 0, revenue: 0 };
+      const existing = categoryMap.get(cat) || {
+        category: cat,
+        count: 0,
+        revenue: 0,
+      };
       existing.count += it.quantity || 1;
       existing.revenue += netRevenue(it);
       categoryMap.set(cat, existing);
     }
-    const salesByCategory = Array.from(categoryMap.values()).sort((a, b) => b.count - a.count);
+    const salesByCategory = Array.from(categoryMap.values()).sort(
+      (a, b) => b.count - a.count,
+    );
 
     return {
       totalOrders,
@@ -488,7 +742,6 @@ export class OrderRepository {
       recentSales: mappedItems.slice(0, 10),
     };
   }
-
 
   public async findNotifications(userId: number): Promise<INotification[]> {
     const notifs = await prisma.notification.findMany({
@@ -509,14 +762,16 @@ export class OrderRepository {
     }));
   }
 
-  public async markNotificationAsRead(id: number, userId: number): Promise<boolean> {
+  public async markNotificationAsRead(
+    id: number,
+    userId: number,
+  ): Promise<boolean> {
     await prisma.notification.updateMany({
       where: { notification_id: id, user_id: userId },
       data: { is_read: true },
     });
     return true;
   }
-
 
   public async markAllNotificationsAsRead(userId: number): Promise<boolean> {
     await prisma.notification.updateMany({
@@ -526,7 +781,7 @@ export class OrderRepository {
     return true;
   }
 
-  private mapToOrder(order: any): IOrder {
+  private mapToOrder(order: OrderRecord): IOrder {
     return {
       order_id: order.order_id,
       buyer_id: order.buyer_id,
@@ -540,34 +795,43 @@ export class OrderRepository {
       stripe_payment_intent_id: order.stripe_payment_intent_id || null,
       platform_fee: order.platform_fee ? Number(order.platform_fee) : 0,
       coupon_id: order.coupon_id ?? null,
-      discount_amount: order.discount_amount ? Number(order.discount_amount) : 0,
+      discount_amount: order.discount_amount
+        ? Number(order.discount_amount)
+        : 0,
       refund_reason: order.refund_reason || null,
       refunded_at: order.refunded_at || null,
       downloaded_at: order.downloaded_at || null,
       created_at: order.created_at,
       updated_at: order.updated_at,
       buyer: order.buyer,
-      items: order.items ? order.items.map((i: any) => this.mapToOrderItem(i)) : [],
+      items: order.items ? order.items.map((i) => this.mapToOrderItem(i)) : [],
     };
   }
 
-  public async markOrderDownloaded(orderId: number, orderItemId?: number): Promise<void> {
+  public async markOrderDownloaded(
+    orderId: number,
+    orderItemId?: number,
+  ): Promise<void> {
     const now = new Date();
-    await prisma.$transaction(async tx => {
+    await prisma.$transaction(async (tx) => {
       const order = await tx.order.updateMany({
         where: { order_id: orderId, status: 'completed' },
         data: { downloaded_at: now },
       });
-      if (!order.count) throw AppError.conflict('O pagamento deste pedido ainda não está confirmado.');
+      if (!order.count)
+        throw AppError.conflict(
+          'O pagamento deste pedido ainda não está confirmado.',
+        );
       const items = await tx.orderItem.updateMany({
         where: { order_id: orderId, order_item_id: orderItemId },
         data: { downloaded_at: now },
       });
-      if (!items.count) throw AppError.notFound('O item não pertence a este pedido.');
+      if (!items.count)
+        throw AppError.notFound('O item não pertence a este pedido.');
     });
   }
 
-  private mapToOrderItem(item: any): IOrderItem {
+  private mapToOrderItem(item: OrderItemRecord): IOrderItem {
     return {
       order_item_id: item.order_item_id,
       order_id: item.order_id,
@@ -581,17 +845,18 @@ export class OrderRepository {
       created_at: item.created_at,
       product: item.product
         ? {
-          item_id: item.product.item_id,
-          title: item.product.title,
-          thumbnail_url: item.product.thumbnail_url,
-          model_3d_url: item.product.model_3d_url,
-          model_3d_filename: item.product.model_3d_filename,
-          model_3d_format: item.product.model_3d_format,
-          model_3d_filesize: item.product.model_3d_filesize,
-          roblox_asset_id: item.product.roblox_asset_id,
-          asset_type: item.product.asset_type,
-          price: Number(item.product.price),
-        }
+            item_id: item.product.item_id,
+            title: item.product.title,
+            thumbnail_url: item.product.thumbnail_url,
+            image_front_url: item.product.image_front_url,
+            model_3d_url: item.product.model_3d_url,
+            model_3d_filename: item.product.model_3d_filename,
+            model_3d_format: item.product.model_3d_format,
+            model_3d_filesize: item.product.model_3d_filesize,
+            roblox_asset_id: item.product.roblox_asset_id,
+            asset_type: item.product.asset_type,
+            price: Number(item.product.price),
+          }
         : null,
       seller: item.seller || null,
     };

@@ -12,7 +12,13 @@ export interface ICustomOrder {
   reference_images?: string[] | null;
   contact_method?: string | null;
   contact_info?: string | null;
-  status: 'pending' | 'accepted' | 'in_progress' | 'completed' | 'rejected' | 'cancelled';
+  status:
+    | 'pending'
+    | 'accepted'
+    | 'in_progress'
+    | 'completed'
+    | 'rejected'
+    | 'cancelled';
   seller_notes?: string | null;
   created_at: Date;
   updated_at: Date;
@@ -45,7 +51,12 @@ export interface ICreateCustomOrderDTO {
 }
 
 export interface IUpdateCustomOrderStatusDTO {
-  status: 'pending' | 'accepted' | 'in_progress' | 'completed' | 'rejected' | 'cancelled';
+  status:
+    | 'pending'
+    | 'accepted'
+    | 'in_progress'
+    | 'completed'
+    | 'rejected'
+    | 'cancelled';
   seller_notes?: string;
 }
-

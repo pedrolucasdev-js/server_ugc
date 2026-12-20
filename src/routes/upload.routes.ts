@@ -41,7 +41,9 @@ async function saveFiles(
   const category = typeof query.asset_type === 'string' ? query.asset_type : '';
   const allowed = deliverable
     ? formatsFor(category)
-    : kind === 'video' ? ['mp4', 'webm'] : [...imageFormats, ...(kind === 'hero' ? ['mp4', 'webm'] : [])];
+    : kind === 'video'
+      ? ['mp4', 'webm']
+      : [...imageFormats, ...(kind === 'hero' ? ['mp4', 'webm'] : [])];
   const limit = deliverable ? deliverableLimit : mediaLimit;
   const batchLimit = deliverable ? deliverableBatchLimit : 4 * mediaLimit;
   const limits = { files: multiple ? 20 : 1, fields: 0, fileSize: limit };
@@ -72,7 +74,10 @@ async function saveFiles(
           total += chunk.length;
           if (total > batchLimit) {
             callback(
-              new AppError(`O lote ultrapassa o limite de ${batchLimit / (1024 * 1024)} MB.`, 413),
+              new AppError(
+                `O lote ultrapassa o limite de ${batchLimit / (1024 * 1024)} MB.`,
+                413,
+              ),
             );
             return;
           }
@@ -88,9 +93,10 @@ async function saveFiles(
         throw new AppError('O arquivo ultrapassa o tamanho permitido.', 413);
       // Pacotes de vendedores costumam trazer código-fonte e ZIPs de instalação:
       // esses arquivos saem do pacote em vez de recusar o envio inteiro.
-      const removed = deliverable && ext === 'zip'
-        ? await stripUnsupportedZipEntries(temporary, allowed)
-        : [];
+      const removed =
+        deliverable && ext === 'zip'
+          ? await stripUnsupportedZipEntries(temporary, allowed)
+          : [];
       if (removed.length) size = await fileSize(temporary);
       await validateUpload(temporary, ext, size, category);
       staged.push({
@@ -106,20 +112,28 @@ async function saveFiles(
       throw AppError.badRequest('Nenhum arquivo foi enviado.');
     // PNG e JPEG não passam pelo antivírus (deixava o envio lento); o conteúdo
     // deles já foi conferido em validateUpload.
-    const toScan = staged.filter(file => !skipScanFormats.has(file.format));
-    if (toScan.length) await scanUploadBatch(toScan.map(file => file.temporary), deliverable);
+    const toScan = staged.filter((file) => !skipScanFormats.has(file.format));
+    if (toScan.length)
+      await scanUploadBatch(
+        toScan.map((file) => file.temporary),
+        deliverable,
+      );
 
     await fs.promises.mkdir(path.join(uploadRoot, directory), {
       recursive: true,
     });
-    if (owner) await fs.promises.mkdir(ownersRoot, { recursive: true, mode: 0o700 });
+    if (owner)
+      await fs.promises.mkdir(ownersRoot, { recursive: true, mode: 0o700 });
     for (const file of staged) {
       const destination = path.join(uploadRoot, directory, file.stored);
       await fs.promises.rename(file.temporary, destination);
       published.push(destination);
       if (owner) {
         const ownership = path.join(ownersRoot, file.stored);
-        await fs.promises.writeFile(ownership, String(owner.user_id), { flag: 'wx', mode: 0o600 });
+        await fs.promises.writeFile(ownership, String(owner.user_id), {
+          flag: 'wx',
+          mode: 0o600,
+        });
         published.push(ownership);
       }
     }
@@ -159,44 +173,73 @@ export const uploadRoutes: FastifyPluginAsync = async (fastify) => {
     await request.jwtVerify();
   };
 
-  fastify.get<{ Params: { filename: string }; Querystring: { productId?: string } }>(
-    '/model-preview/:filename', async (request, reply) => {
-      const filename = request.params.filename;
-      const url = '/uploads/models/' + filename;
-      const local = resolveUploadPath(url);
-      if (!local || !/\.(?:glb|gltf|obj|fbx|zip|mtl|bin|png|jpe?g|webp|gif|tga|bmp)$/i.test(filename)) {
-        throw AppError.notFound('Arquivo de prévia não encontrado.');
+  fastify.get<{
+    Params: { filename: string };
+    Querystring: { productId?: string };
+  }>('/model-preview/:filename', async (request, reply) => {
+    const filename = request.params.filename;
+    const url = '/uploads/models/' + filename;
+    const local = resolveUploadPath(url);
+    if (
+      !local ||
+      !/\.(?:glb|gltf|obj|fbx|zip|mtl|bin|png|jpe?g|webp|gif|tga|bmp)$/i.test(
+        filename,
+      )
+    ) {
+      throw AppError.notFound('Arquivo de prévia não encontrado.');
+    }
+    const user = getAuthUser(request);
+    const uploader = user
+      ? await fs.promises
+          .readFile(path.join(ownersRoot, filename), 'utf8')
+          .catch(() => '')
+      : '';
+    let permitted = Boolean(
+      user && (uploader === String(user.user_id) || user.role === 'admin'),
+    );
+    const productId = Number(request.query.productId);
+    if (!permitted && Number.isSafeInteger(productId) && productId > 0) {
+      const product = await prisma.product.findUnique({
+        where: { item_id: productId },
+      });
+      if (product) {
+        const files: unknown =
+          typeof product.model_3d_files === 'string'
+            ? JSON.parse(product.model_3d_files)
+            : product.model_3d_files;
+        const attached =
+          product.model_3d_url === url ||
+          (Array.isArray(files) && files.some((file) => file?.url === url));
+        permitted =
+          attached &&
+          ((product.status === 'published' && Number(product.price) === 0) ||
+            product.creator_id === user?.user_id);
       }
-      const user = getAuthUser(request);
-      const uploader = user ? await fs.promises.readFile(path.join(ownersRoot, filename), 'utf8').catch(() => '') : '';
-      let permitted = Boolean(user && (uploader === String(user.user_id) || user.role === 'admin'));
-      const productId = Number(request.query.productId);
-      if (!permitted && Number.isSafeInteger(productId) && productId > 0) {
-        const product = await prisma.product.findUnique({ where: { item_id: productId } });
-        if (product) {
-          const files: unknown = typeof product.model_3d_files === 'string'
-            ? JSON.parse(product.model_3d_files) : product.model_3d_files;
-          const attached = product.model_3d_url === url || (Array.isArray(files) && files.some(file => file?.url === url));
-          permitted = attached && ((product.status === 'published' && Number(product.price) === 0) || product.creator_id === user?.user_id);
-        }
-      }
-      if (!permitted) throw AppError.forbidden('A prévia interativa deste arquivo é restrita.');
-      const stat = await fs.promises.stat(local).catch(() => null);
-      if (!stat?.isFile()) throw AppError.notFound('Arquivo de prévia não encontrado.');
-      return reply.header('Cache-Control', 'private, no-store')
-        .header('Content-Length', stat.size)
-        .header('X-Content-Type-Options', 'nosniff')
-        .type('application/octet-stream').send(fs.createReadStream(local));
-    },
-  );
+    }
+    if (!permitted)
+      throw AppError.forbidden('A prévia interativa deste arquivo é restrita.');
+    const stat = await fs.promises.stat(local).catch(() => null);
+    if (!stat?.isFile())
+      throw AppError.notFound('Arquivo de prévia não encontrado.');
+    return reply
+      .header('Cache-Control', 'private, no-store')
+      .header('Content-Length', stat.size)
+      .header('X-Content-Type-Options', 'nosniff')
+      .type('application/octet-stream')
+      .send(fs.createReadStream(local));
+  });
 
   // Envio anônimo é permitido apenas para a foto do cadastro, com limite por IP.
-  const anonymousUploads = new Map<string, { count: number; expires: number }>();
+  const anonymousUploads = new Map<
+    string,
+    { count: number; expires: number }
+  >();
   const limitAnonymousUpload = async (request: FastifyRequest) => {
     if (getAuthUser(request)) return;
     const now = Date.now();
     if (anonymousUploads.size > 10_000) {
-      for (const [ip, entry] of anonymousUploads) if (entry.expires <= now) anonymousUploads.delete(ip);
+      for (const [ip, entry] of anonymousUploads)
+        if (entry.expires <= now) anonymousUploads.delete(ip);
     }
     let entry = anonymousUploads.get(request.ip);
     if (!entry || entry.expires <= now) {
@@ -204,18 +247,29 @@ export const uploadRoutes: FastifyPluginAsync = async (fastify) => {
       anonymousUploads.set(request.ip, entry);
     }
     if (++entry.count > 5) {
-      throw new AppError('Muitos envios de imagem sem login. Entre na sua conta ou tente mais tarde.', 429);
+      throw new AppError(
+        'Muitos envios de imagem sem login. Entre na sua conta ou tente mais tarde.',
+        429,
+      );
     }
   };
 
-  fastify.post('/image', { onRequest: limitAnonymousUpload }, async (request, reply) => {
-    const [file] = await saveFiles(request, false, 'images');
-    return reply.code(201).send(uploaded(file));
-  });
-  fastify.post('/product-video', { onRequest: authorize }, async (request, reply) => {
-    const [file] = await saveFiles(request, false, 'video');
-    return reply.code(201).send(uploaded(file));
-  });
+  fastify.post(
+    '/image',
+    { onRequest: limitAnonymousUpload },
+    async (request, reply) => {
+      const [file] = await saveFiles(request, false, 'images');
+      return reply.code(201).send(uploaded(file));
+    },
+  );
+  fastify.post(
+    '/product-video',
+    { onRequest: authorize },
+    async (request, reply) => {
+      const [file] = await saveFiles(request, false, 'video');
+      return reply.code(201).send(uploaded(file));
+    },
+  );
   fastify.post(
     '/hero-media',
     { onRequest: authorize },

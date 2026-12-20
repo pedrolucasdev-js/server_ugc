@@ -29,7 +29,9 @@ describe('cálculo do desconto', () => {
 
   it('valor fixo nunca deixa os produtos abaixo do mínimo', () => {
     expect(computeDiscountCents(fixed(15), 10_000)).toBe(1500);
-    expect(computeDiscountCents(fixed(500), 10_000)).toBe(10_000 - MIN_PRODUCTS_CENTS);
+    expect(computeDiscountCents(fixed(500), 10_000)).toBe(
+      10_000 - MIN_PRODUCTS_CENTS,
+    );
     expect(computeDiscountCents(fixed(5), MIN_PRODUCTS_CENTS)).toBe(0);
   });
 
@@ -77,31 +79,63 @@ describe('validação do cupom', () => {
 
   it('recusa cupom desativado, expirado, fora do mínimo, esgotado ou já usado', async () => {
     findUnique.mockResolvedValueOnce({ ...base, is_active: false });
-    await expect(evaluateCoupon('NATAL10', 5, 20_000, db, now)).rejects.toThrow(/inválido/);
+    await expect(evaluateCoupon('NATAL10', 5, 20_000, db, now)).rejects.toThrow(
+      /inválido/,
+    );
 
-    findUnique.mockResolvedValueOnce({ ...base, expires_at: new Date('2026-12-01') });
-    await expect(evaluateCoupon('NATAL10', 5, 20_000, db, now)).rejects.toThrow(/expirou/);
+    findUnique.mockResolvedValueOnce({
+      ...base,
+      expires_at: new Date('2026-12-01'),
+    });
+    await expect(evaluateCoupon('NATAL10', 5, 20_000, db, now)).rejects.toThrow(
+      /expirou/,
+    );
 
     findUnique.mockResolvedValueOnce({ ...base, min_order_cents: 50_000 });
-    await expect(evaluateCoupon('NATAL10', 5, 20_000, db, now)).rejects.toThrow(/a partir de R\$ 500,00/);
+    await expect(evaluateCoupon('NATAL10', 5, 20_000, db, now)).rejects.toThrow(
+      /a partir de R\$ 500,00/,
+    );
 
     count.mockResolvedValueOnce(2).mockResolvedValueOnce(0);
-    await expect(evaluateCoupon('NATAL10', 5, 20_000, db, now)).rejects.toThrow(/esgotou/);
+    await expect(evaluateCoupon('NATAL10', 5, 20_000, db, now)).rejects.toThrow(
+      /esgotou/,
+    );
 
     count.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
-    await expect(evaluateCoupon('NATAL10', 5, 20_000, db, now)).rejects.toThrow(/já usou/);
+    await expect(evaluateCoupon('NATAL10', 5, 20_000, db, now)).rejects.toThrow(
+      /já usou/,
+    );
   });
 });
 
 describe('cadastro do cupom', () => {
   it('normaliza o código e valida o percentual', () => {
-    expect(parseCouponInput({ code: 'black-friday', discount_type: 'percent', discount_value: 20 }).code)
-      .toBe('BLACK-FRIDAY');
-    expect(() => parseCouponInput({ code: 'X1', discount_type: 'percent', discount_value: 20 })).toThrow();
-    expect(() => parseCouponInput({ code: 'TUDO', discount_type: 'percent', discount_value: 95 })).toThrow(/90%/);
+    expect(
+      parseCouponInput({
+        code: 'black-friday',
+        discount_type: 'percent',
+        discount_value: 20,
+      }).code,
+    ).toBe('BLACK-FRIDAY');
+    expect(() =>
+      parseCouponInput({
+        code: 'X1',
+        discount_type: 'percent',
+        discount_value: 20,
+      }),
+    ).toThrow();
+    expect(() =>
+      parseCouponInput({
+        code: 'TUDO',
+        discount_type: 'percent',
+        discount_value: 95,
+      }),
+    ).toThrow(/90%/);
   });
 
   it('edição parcial não preenche campos que não foram enviados', () => {
-    expect(parseCouponInput({ is_active: false }, true)).toEqual({ is_active: false });
+    expect(parseCouponInput({ is_active: false }, true)).toEqual({
+      is_active: false,
+    });
   });
 });

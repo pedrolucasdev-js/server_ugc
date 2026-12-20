@@ -1,4 +1,3 @@
-
 ## Segurança dos dados bancários
 
 A chave Pix, o banco, a agência, a conta, o nome e o CPF/CNPJ do titular são
@@ -56,6 +55,7 @@ Configure `ASAAS_CHECKOUT_CLIENT_URL` com a URL HTTPS da loja. Se a variável
 estiver vazia, o checkout usa `CLIENT_URL`. Configure `ASAAS_WEBHOOK_URL` com o
 endereço público HTTPS da API seguido de `/api/asaas/webhook`. No painel Asaas,
 cadastre esse webhook com o mesmo token de `ASAAS_WEBHOOK_TOKEN` e os eventos:
+
 - Checkouts: `CHECKOUT_PAID`, `CHECKOUT_CANCELED`, `CHECKOUT_EXPIRED`;
 - Cobranças: `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED`, `PAYMENT_REFUNDED`,
   `PAYMENT_CHARGEBACK_REQUESTED`;
@@ -101,16 +101,16 @@ por SMS ou aprovação no app. Para o saque sair direto, sem o vendedor entrar n
 1. Gere um token com `npm run security:generate-key` e salve em `ASAAS_TRANSFER_VALIDATION_TOKEN`.
 2. Aplique as migrações `20261214120000_add_seller_withdrawals` e
    `20261215120000_add_withdrawal_destination_hash`.
-3. Na **conta principal** do Asaas, em *Menu do usuário > Integrações > Mecanismos de segurança*,
+3. Na **conta principal** do Asaas, em _Menu do usuário > Integrações > Mecanismos de segurança_,
    ative a validação de saque via webhook com:
    - URL: endereço HTTPS público da API seguido de `/api/asaas/transfer-validation/webhook`;
    - token: o mesmo valor de `ASAAS_TRANSFER_VALIDATION_TOKEN`;
    - e-mail para avisos de falha.
-   Deixe desmarcado "validar também saques via interface", para que os saques manuais do dono
-   continuem pedindo o código. Ative "autorização para Splits de Pagamento" e "estornos Pix" só
-   se quiser que eles também passem pela API (ela aprova splits para carteiras de vendedores e
-   estornos pedidos em Meus Pedidos).
-4. Em *Integrações > Segurança*, cadastre o **IP fixo de saída** do servidor da API na whitelist
+     Deixe desmarcado "validar também saques via interface", para que os saques manuais do dono
+     continuem pedindo o código. Ative "autorização para Splits de Pagamento" e "estornos Pix" só
+     se quiser que eles também passem pela API (ela aprova splits para carteiras de vendedores e
+     estornos pedidos em Meus Pedidos).
+4. Em _Integrações > Segurança_, cadastre o **IP fixo de saída** do servidor da API na whitelist
    e desligue o evento crítico para esse IP. A configuração da conta principal vale também para
    as subcontas dos vendedores.
 

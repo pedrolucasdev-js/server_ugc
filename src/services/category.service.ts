@@ -23,7 +23,10 @@ const STATUSES = ['active', 'inactive'];
 export class CategoryService implements ICategoryService {
   constructor(private readonly categoryRepository: ICategoryRepository) {}
 
-  public async createCategory(dto: ICreateCategoryDTO, actor: ICategoryActor): Promise<ICategory> {
+  public async createCategory(
+    dto: ICreateCategoryDTO,
+    actor: ICategoryActor,
+  ): Promise<ICategory> {
     const name = this.validateName(dto.name);
     const status = this.validateStatus(dto.status);
     const parentId = this.parseParentId(dto.parent_id);
@@ -31,11 +34,13 @@ export class CategoryService implements ICategoryService {
     if (parentId === null) {
       if (!actor.isMaster) {
         throw AppError.forbidden(
-          'Somente o usuário master pode cadastrar categorias principais. Cadastre uma subcategoria dentro de uma categoria existente.'
+          'Somente o usuário master pode cadastrar categorias principais. Cadastre uma subcategoria dentro de uma categoria existente.',
         );
       }
       if (!dto.asset_type || dto.asset_type.trim().length === 0) {
-        throw AppError.badRequest('O tipo de ativo (asset_type) da categoria é obrigatório.');
+        throw AppError.badRequest(
+          'O tipo de ativo (asset_type) da categoria é obrigatório.',
+        );
       }
 
       await this.ensureNameAvailable(null, name);
@@ -59,7 +64,9 @@ export class CategoryService implements ICategoryService {
       throw AppError.notFound('A categoria principal informada não existe.');
     }
     if (parent.parent_id !== null) {
-      throw AppError.badRequest('Subcategorias só podem ser criadas dentro de uma categoria principal.');
+      throw AppError.badRequest(
+        'Subcategorias só podem ser criadas dentro de uma categoria principal.',
+      );
     }
     if (parent.status !== 'active' && !actor.isMaster) {
       throw AppError.badRequest(`A categoria "${parent.name}" está inativa.`);
@@ -101,13 +108,18 @@ export class CategoryService implements ICategoryService {
   public async updateCategory(
     id: number,
     dto: IUpdateCategoryDTO,
-    actor: ICategoryActor
+    actor: ICategoryActor,
   ): Promise<ICategory> {
     const existing = await this.getCategoryById(id);
     this.ensureCanManage(existing, actor);
 
-    if (dto.parent_id !== undefined && this.parseParentId(dto.parent_id) !== existing.parent_id) {
-      throw AppError.badRequest('Não é possível mover uma categoria para outro nível.');
+    if (
+      dto.parent_id !== undefined &&
+      this.parseParentId(dto.parent_id) !== existing.parent_id
+    ) {
+      throw AppError.badRequest(
+        'Não é possível mover uma categoria para outro nível.',
+      );
     }
 
     const data: Parameters<ICategoryRepository['update']>[1] = {};
@@ -116,13 +128,22 @@ export class CategoryService implements ICategoryService {
     if (dto.name !== undefined) {
       data.name = this.validateName(dto.name);
       if (data.name !== existing.name) {
-        await this.ensureNameAvailable(existing.parent_id, data.name, existing.parent?.name, id);
+        await this.ensureNameAvailable(
+          existing.parent_id,
+          data.name,
+          existing.parent?.name,
+          id,
+        );
       }
     }
 
     if (isSubcategory) {
       // Slug da subcategoria acompanha o nome; o tipo de ativo vem da categoria principal.
-      if (data.name !== undefined && data.name !== existing.name && existing.parent) {
+      if (
+        data.name !== undefined &&
+        data.name !== existing.name &&
+        existing.parent
+      ) {
         data.slug = this.slugify(`${existing.parent.slug}-${data.name}`);
       }
     } else {
@@ -145,28 +166,42 @@ export class CategoryService implements ICategoryService {
 
     const updated = await this.categoryRepository.update(id, data);
 
-    if (!isSubcategory && data.asset_type && data.asset_type !== existing.asset_type) {
-      await this.categoryRepository.updateChildrenAssetType(id, data.asset_type);
+    if (
+      !isSubcategory &&
+      data.asset_type &&
+      data.asset_type !== existing.asset_type
+    ) {
+      await this.categoryRepository.updateChildrenAssetType(
+        id,
+        data.asset_type,
+      );
     }
 
     return updated;
   }
 
-  public async deleteCategory(id: number, actor: ICategoryActor): Promise<boolean> {
+  public async deleteCategory(
+    id: number,
+    actor: ICategoryActor,
+  ): Promise<boolean> {
     const existing = await this.getCategoryById(id);
     this.ensureCanManage(existing, actor);
 
     if ((existing.children_count ?? 0) > 0) {
       throw AppError.conflict(
-        `A categoria "${existing.name}" tem ${existing.children_count} subcategoria(s). Exclua as subcategorias antes.`
+        `A categoria "${existing.name}" tem ${existing.children_count} subcategoria(s). Exclua as subcategorias antes.`,
       );
     }
 
     if (!actor.isMaster) {
-      const others = await this.categoryRepository.countProductsFromOtherCreators(id, actor.user_id);
+      const others =
+        await this.categoryRepository.countProductsFromOtherCreators(
+          id,
+          actor.user_id,
+        );
       if (others > 0) {
         throw AppError.conflict(
-          `A subcategoria "${existing.name}" está em uso por produtos de outros vendedores e não pode ser excluída.`
+          `A subcategoria "${existing.name}" está em uso por produtos de outros vendedores e não pode ser excluída.`,
         );
       }
     }
@@ -177,10 +212,14 @@ export class CategoryService implements ICategoryService {
   private ensureCanManage(category: ICategory, actor: ICategoryActor) {
     if (actor.isMaster) return;
     if (category.parent_id === null) {
-      throw AppError.forbidden('Somente o usuário master pode alterar categorias principais.');
+      throw AppError.forbidden(
+        'Somente o usuário master pode alterar categorias principais.',
+      );
     }
     if (category.created_by !== actor.user_id) {
-      throw AppError.forbidden('Você só pode alterar as subcategorias que cadastrou.');
+      throw AppError.forbidden(
+        'Você só pode alterar as subcategorias que cadastrou.',
+      );
     }
   }
 
@@ -188,14 +227,14 @@ export class CategoryService implements ICategoryService {
     parentId: number | null,
     name: string,
     parentName?: string,
-    ignoreId?: number
+    ignoreId?: number,
   ) {
     const existing = await this.categoryRepository.findByName(parentId, name);
     if (existing && existing.category_id !== ignoreId) {
       throw AppError.conflict(
         parentId === null
           ? `Já existe uma categoria chamada "${name}".`
-          : `Já existe a subcategoria "${name}" em "${parentName ?? 'esta categoria'}".`
+          : `Já existe a subcategoria "${name}" em "${parentName ?? 'esta categoria'}".`,
       );
     }
   }
@@ -205,7 +244,9 @@ export class CategoryService implements ICategoryService {
       throw AppError.badRequest('O nome precisa ter letras ou números.');
     }
     if (slug.length > 150) {
-      throw AppError.badRequest('O identificador (slug) deve ter no máximo 150 caracteres.');
+      throw AppError.badRequest(
+        'O identificador (slug) deve ter no máximo 150 caracteres.',
+      );
     }
     const existing = await this.categoryRepository.findBySlug(slug);
     if (existing && existing.category_id !== ignoreId) {
@@ -216,10 +257,14 @@ export class CategoryService implements ICategoryService {
   private validateName(value: unknown): string {
     const name = typeof value === 'string' ? value.trim() : '';
     if (name.length < 2) {
-      throw AppError.badRequest('O nome da categoria deve ter no mínimo 2 caracteres.');
+      throw AppError.badRequest(
+        'O nome da categoria deve ter no mínimo 2 caracteres.',
+      );
     }
     if (name.length > 100) {
-      throw AppError.badRequest('O nome da categoria deve ter no máximo 100 caracteres.');
+      throw AppError.badRequest(
+        'O nome da categoria deve ter no máximo 100 caracteres.',
+      );
     }
     return name;
   }

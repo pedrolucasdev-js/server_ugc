@@ -14,7 +14,9 @@ import { settingsRoutes } from './settings.routes.js';
 import { followRoutes } from './follow.routes.js';
 import { couponRoutes } from './coupon.routes.js';
 
-export const appRoutes: FastifyPluginAsync = async (fastify: FastifyInstance): Promise<void> => {
+export const appRoutes: FastifyPluginAsync = async (
+  fastify: FastifyInstance,
+): Promise<void> => {
   // Rota 1: Autenticação (Login e Registro)
   await fastify.register(authRoutes, { prefix: '/auth' });
 

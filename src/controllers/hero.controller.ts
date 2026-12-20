@@ -1,6 +1,9 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { AppError } from '../errors/app-error.js';
-import { IStoreHero, IUpdateStoreHeroDTO } from '../interfaces/hero.interface.js';
+import {
+  IStoreHero,
+  IUpdateStoreHeroDTO,
+} from '../interfaces/hero.interface.js';
 import { IApiResponse } from '../interfaces/http.interface.js';
 import { prisma } from '../lib/prisma.js';
 import { HeroService } from '../services/hero.service.js';
@@ -14,7 +17,7 @@ export class HeroController {
    */
   public getHero = async (
     _request: FastifyRequest,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const hero = await this.heroService.getHero();
 
@@ -32,12 +35,14 @@ export class HeroController {
    */
   public updateHero = async (
     request: FastifyRequest<{ Body: IUpdateStoreHeroDTO }>,
-    reply: FastifyReply
+    reply: FastifyReply,
   ): Promise<void> => {
     const authUser = getAuthUser(request);
 
     if (!authUser?.user_id) {
-      throw AppError.unauthorized('Você precisa estar autenticado para acessar este recurso.');
+      throw AppError.unauthorized(
+        'Você precisa estar autenticado para acessar este recurso.',
+      );
     }
 
     // Consulta de verificação de permissão direta no banco para máxima segurança
@@ -47,13 +52,15 @@ export class HeroController {
     });
 
     if (!dbUser || dbUser.status !== 'active') {
-      throw AppError.forbidden('Sua conta não possui permissão ativa para executar esta ação.');
+      throw AppError.forbidden(
+        'Sua conta não possui permissão ativa para executar esta ação.',
+      );
     }
 
     const isMaster = Boolean(dbUser.masterrole) || dbUser.role === 'admin';
     if (!isMaster) {
       throw AppError.forbidden(
-        'Acesso restrito: Apenas usuários com privilégio Master (masterrole ativo) podem editar a Hero Page da loja.'
+        'Acesso restrito: Apenas usuários com privilégio Master (masterrole ativo) podem editar a Hero Page da loja.',
       );
     }
 

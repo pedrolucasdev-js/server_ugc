@@ -15,12 +15,18 @@ export const securityHeaders = fp<SecurityHeadersOptions>(
       reply.header('X-Content-Type-Options', 'nosniff');
       reply.header('X-Frame-Options', 'SAMEORIGIN');
       reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
-      reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+      reply.header(
+        'Permissions-Policy',
+        'camera=(), microphone=(), geolocation=()',
+      );
       reply.header('Cross-Origin-Opener-Policy', 'same-origin');
       // A API não tem páginas para buscadores.
       reply.header('X-Robots-Tag', 'noindex, nofollow');
       if (options.hsts) {
-        reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        reply.header(
+          'Strict-Transport-Security',
+          'max-age=31536000; includeSubDomains',
+        );
       }
     });
   },

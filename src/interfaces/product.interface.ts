@@ -1,13 +1,7 @@
 import { ICategory } from './category.interface.js';
 
 export type AssetType =
-  | 'hat'
-  | 'shirt'
-  | 'pants'
-  | 'accessory'
-  | 'gear'
-  | 'other'
-  | string;
+  'hat' | 'shirt' | 'pants' | 'accessory' | 'gear' | 'other' | string;
 
 export const ASSET_TYPES: readonly string[] = [
   'hat',
@@ -119,7 +113,7 @@ export interface ICreateProductDTO {
   tags?: string[] | string | null;
 }
 
-export interface IUpdateProductDTO extends Partial<ICreateProductDTO> {}
+export type IUpdateProductDTO = Partial<ICreateProductDTO>;
 
 export interface IProductQueryDTO {
   category_id?: number;
@@ -129,7 +123,14 @@ export interface IProductQueryDTO {
   search?: string;
   minPrice?: number;
   maxPrice?: number;
-  sortBy?: 'newest' | 'oldest' | 'price_asc' | 'price_desc' | 'title_asc' | 'title_desc' | string;
+  sortBy?:
+    | 'newest'
+    | 'oldest'
+    | 'price_asc'
+    | 'price_desc'
+    | 'title_asc'
+    | 'title_desc'
+    | string;
   limit?: number;
   offset?: number;
 }
@@ -153,7 +154,9 @@ export interface IProductDeleteResult {
 
 export interface IProductRepository {
   create(data: ICreateProductDTO): Promise<IProduct>;
-  findAll(query?: IProductQueryDTO): Promise<{ products: IProduct[]; total: number }>;
+  findAll(
+    query?: IProductQueryDTO,
+  ): Promise<{ products: IProduct[]; total: number }>;
   findById(id: number): Promise<IProduct | null>;
   updateProduct(id: number, data: IUpdateProductDTO): Promise<IProduct>;
   deleteProduct(id: number): Promise<IProductDeleteResult>;
@@ -166,4 +169,3 @@ export interface IProductService {
   updateProduct(id: number, dto: IUpdateProductDTO): Promise<IProduct>;
   deleteProduct(id: number): Promise<IProductDeleteResult>;
 }
-

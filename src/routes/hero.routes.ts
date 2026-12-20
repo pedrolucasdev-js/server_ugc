@@ -8,11 +8,16 @@ const heroRepository = new HeroRepository();
 const heroService = new HeroService(heroRepository);
 const heroController = new HeroController(heroService);
 
-export const heroRoutes: FastifyPluginAsync = async (fastify: FastifyInstance): Promise<void> => {
+export const heroRoutes: FastifyPluginAsync = async (
+  fastify: FastifyInstance,
+): Promise<void> => {
   // Rota pública para visualização na loja
   fastify.get('/', heroController.getHero);
 
   // Rotas administrativas protegidas
   fastify.get('/admin', heroController.getHero);
-  fastify.put<{ Body: IUpdateStoreHeroDTO }>('/admin', heroController.updateHero);
+  fastify.put<{ Body: IUpdateStoreHeroDTO }>(
+    '/admin',
+    heroController.updateHero,
+  );
 };

@@ -6,7 +6,12 @@ import {
   ILoginRequestDTO,
   IRegisterRequestDTO,
 } from '../interfaces/auth.interface.js';
-import { IUser, IUserWithoutPassword, IUserRepository, IUpdateUserProfileDTO } from '../interfaces/user.interface.js';
+import {
+  IUser,
+  IUserWithoutPassword,
+  IUserRepository,
+  IUpdateUserProfileDTO,
+} from '../interfaces/user.interface.js';
 import { HashUtil } from '../utils/hash.util.js';
 import { decryptUserFields } from '../lib/field-encryption.js';
 import { parseProfileUpdate } from './profile-validation.js';
@@ -15,7 +20,10 @@ import { parseProfileUpdate } from './profile-validation.js';
  * Monta a resposta pública do próprio usuário. Os dados bancários só são incluídos
  * (já descriptografados) quando a resposta vai para o dono da conta.
  */
-function toUserResponse(source: IUser, includeFinancial = true): IUserWithoutPassword {
+function toUserResponse(
+  source: IUser,
+  includeFinancial = true,
+): IUserWithoutPassword {
   const user = includeFinancial ? decryptUserFields(source) : source;
   return {
     user_id: user.user_id,
@@ -51,12 +59,18 @@ export class AuthService implements IAuthService {
   constructor(
     private readonly userRepository: IUserRepository,
     private readonly signToken: (payload: IJwtTokenPayload) => string,
-    private readonly expiresIn: string = '1d'
-  ) { }
+    private readonly expiresIn: string = '1d',
+  ) {}
 
   public async register(dto: IRegisterRequestDTO): Promise<IAuthResponseDTO> {
-    if (dto.role !== undefined && dto.role !== 'buyer' && dto.role !== 'creator') {
-      throw AppError.forbidden('Este tipo de conta não está disponível para cadastro público.');
+    if (
+      dto.role !== undefined &&
+      dto.role !== 'buyer' &&
+      dto.role !== 'creator'
+    ) {
+      throw AppError.forbidden(
+        'Este tipo de conta não está disponível para cadastro público.',
+      );
     }
     const email = dto.email.trim().toLowerCase();
     const username = dto.username.trim();
@@ -69,25 +83,39 @@ export class AuthService implements IAuthService {
     // Validação de formato de e-mail básico
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email) || email.length > 255) {
-      throw AppError.badRequest('O formato do e-mail é inválido ou excede 255 caracteres.');
+      throw AppError.badRequest(
+        'O formato do e-mail é inválido ou excede 255 caracteres.',
+      );
     }
 
-    if (typeof dto.password !== 'string' || dto.password.length < 8 || Buffer.byteLength(dto.password, 'utf8') > 72) {
-      throw AppError.badRequest('Use uma senha com pelo menos 8 caracteres e até 72 bytes.');
+    if (
+      typeof dto.password !== 'string' ||
+      dto.password.length < 8 ||
+      Buffer.byteLength(dto.password, 'utf8') > 72
+    ) {
+      throw AppError.badRequest(
+        'Use uma senha com pelo menos 8 caracteres e até 72 bytes.',
+      );
     }
 
     if (dto.avatar_url && dto.avatar_url.length > 255) {
-      throw AppError.badRequest('O avatar_url não pode exceder 255 caracteres.');
+      throw AppError.badRequest(
+        'O avatar_url não pode exceder 255 caracteres.',
+      );
     }
 
     if (dto.roblox_user_id && dto.roblox_user_id.length > 50) {
-      throw AppError.badRequest('O roblox_user_id não pode exceder 50 caracteres.');
+      throw AppError.badRequest(
+        'O roblox_user_id não pode exceder 50 caracteres.',
+      );
     }
 
     // Verificar unicidade de e-mail
     const emailExists = await this.userRepository.findByEmail(email);
     if (emailExists) {
-      throw AppError.conflict('Já existe um usuário cadastrado com este e-mail.');
+      throw AppError.conflict(
+        'Já existe um usuário cadastrado com este e-mail.',
+      );
     }
 
     // Verificar unicidade de username
@@ -110,7 +138,8 @@ export class AuthService implements IAuthService {
       status: 'active',
     });
 
-    const userWithoutPassword: IUserWithoutPassword = toUserResponse(createdUser);
+    const userWithoutPassword: IUserWithoutPassword =
+      toUserResponse(createdUser);
 
     const token = this.signToken({
       sub: String(createdUser.user_id),
@@ -129,10 +158,14 @@ export class AuthService implements IAuthService {
   }
 
   public async login(dto: ILoginRequestDTO): Promise<IAuthResponseDTO> {
-    const loginIdentifier = (dto.email || dto.username || '').trim().toLowerCase();
+    const loginIdentifier = (dto.email || dto.username || '')
+      .trim()
+      .toLowerCase();
 
     if (!loginIdentifier || !dto.password) {
-      throw AppError.badRequest('E-mail (ou username) e senha são obrigatórios.');
+      throw AppError.badRequest(
+        'E-mail (ou username) e senha são obrigatórios.',
+      );
     }
 
     // Busca por e-mail ou por username
@@ -151,14 +184,19 @@ export class AuthService implements IAuthService {
     }
 
     if (user.status === 'banned') {
-      throw AppError.forbidden('Esta conta de usuário foi banida permanentemente.');
+      throw AppError.forbidden(
+        'Esta conta de usuário foi banida permanentemente.',
+      );
     }
 
     if (user.status !== 'active') {
       throw AppError.forbidden('Esta conta de usuário não se encontra ativa.');
     }
 
-    const isPasswordValid = await HashUtil.compare(dto.password, user.password_hash);
+    const isPasswordValid = await HashUtil.compare(
+      dto.password,
+      user.password_hash,
+    );
     if (!isPasswordValid) {
       throw AppError.unauthorized('Credenciais inválidas.');
     }
@@ -190,7 +228,10 @@ export class AuthService implements IAuthService {
     return toUserResponse(user);
   }
 
-  public async updateProfile(userId: number, dto: IUpdateUserProfileDTO): Promise<IUserWithoutPassword> {
+  public async updateProfile(
+    userId: number,
+    dto: IUpdateUserProfileDTO,
+  ): Promise<IUserWithoutPassword> {
     const user = await this.userRepository.findById(userId);
     if (!user) {
       throw AppError.notFound('Usuário não encontrado.');

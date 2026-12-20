@@ -12,7 +12,13 @@ import { prisma } from '../lib/prisma.js';
  * Asaas e não aparecem aqui.
  */
 
-export const PERIODS = { '7d': 7, '30d': 30, '90d': 90, '365d': 365, all: null } as const;
+export const PERIODS = {
+  '7d': 7,
+  '30d': 30,
+  '90d': 90,
+  '365d': 365,
+  all: null,
+} as const;
 export type Period = keyof typeof PERIODS;
 
 const cents = (value: unknown) => Math.round(Number(value ?? 0) * 100);
@@ -22,7 +28,10 @@ export async function requireMaster(userId: number) {
     where: { user_id: userId },
     select: { role: true, masterrole: true, status: true },
   });
-  if (user?.status !== 'active' || (!user.masterrole && user.role !== 'admin')) {
+  if (
+    user?.status !== 'active' ||
+    (!user.masterrole && user.role !== 'admin')
+  ) {
     throw AppError.forbidden('Acesso restrito ao Master ou administrador.');
   }
 }
@@ -53,7 +62,8 @@ type SellerRow = {
 export async function getPlatformFinance(period: Period) {
   const days = PERIODS[period];
   const since = days ? new Date(Date.now() - days * 86_400_000) : undefined;
-  const environment = process.env.ASAAS_ENV === 'sandbox' ? 'sandbox' : 'production';
+  const environment =
+    process.env.ASAAS_ENV === 'sandbox' ? 'sandbox' : 'production';
 
   const [orders, withdrawals, balance] = await Promise.all([
     prisma.order.findMany({
@@ -69,7 +79,11 @@ export async function getPlatformFinance(period: Period) {
         created_at: true,
         items: {
           take: 1,
-          select: { seller: { select: { user_id: true, username: true, avatar_url: true } } },
+          select: {
+            seller: {
+              select: { user_id: true, username: true, avatar_url: true },
+            },
+          },
         },
       },
     }),
@@ -86,19 +100,33 @@ export async function getPlatformFinance(period: Period) {
   ]);
 
   const sellers = new Map<number, SellerRow>();
-  const totals = { orders: 0, grossCents: 0, feeCents: 0, sellerCents: 0, refundedCents: 0, refunds: 0 };
+  const totals = {
+    orders: 0,
+    grossCents: 0,
+    feeCents: 0,
+    sellerCents: 0,
+    refundedCents: 0,
+    refunds: 0,
+  };
   const daily = new Map<string, { grossCents: number; feeCents: number }>();
 
   for (const order of orders) {
     const totalCents = cents(order.total_price);
     const feeCents = Math.min(totalCents, cents(order.platform_fee));
     const seller = order.items[0]?.seller;
-    const row = seller ? sellers.get(seller.user_id) ?? {
-      sellerId: seller.user_id,
-      username: seller.username,
-      avatarUrl: seller.avatar_url,
-      orders: 0, grossCents: 0, feeCents: 0, sellerCents: 0, refundedCents: 0, withdrawnCents: 0,
-    } : null;
+    const row = seller
+      ? (sellers.get(seller.user_id) ?? {
+          sellerId: seller.user_id,
+          username: seller.username,
+          avatarUrl: seller.avatar_url,
+          orders: 0,
+          grossCents: 0,
+          feeCents: 0,
+          sellerCents: 0,
+          refundedCents: 0,
+          withdrawnCents: 0,
+        })
+      : null;
 
     if (order.status === 'refunded') {
       totals.refunds++;
@@ -142,18 +170,25 @@ export async function getPlatformFinance(period: Period) {
       gross: money(totals.grossCents),
       platformRevenue: money(totals.feeCents),
       sellersShare: money(totals.sellerCents),
-      averageTicket: totals.orders ? money(Math.round(totals.grossCents / totals.orders)) : 0,
+      averageTicket: totals.orders
+        ? money(Math.round(totals.grossCents / totals.orders))
+        : 0,
       refunds: totals.refunds,
       refunded: money(totals.refundedCents),
       withdrawn: money(withdrawnCents),
-      activeSellers: [...sellers.values()].filter(row => row.orders > 0).length,
+      activeSellers: [...sellers.values()].filter((row) => row.orders > 0)
+        .length,
     },
     daily: [...daily.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, point]) => ({ date, gross: money(point.grossCents), platformRevenue: money(point.feeCents) })),
+      .map(([date, point]) => ({
+        date,
+        gross: money(point.grossCents),
+        platformRevenue: money(point.feeCents),
+      })),
     sellers: [...sellers.values()]
       .sort((a, b) => b.grossCents - a.grossCents)
-      .map(row => ({
+      .map((row) => ({
         sellerId: row.sellerId,
         username: row.username,
         avatarUrl: row.avatarUrl,

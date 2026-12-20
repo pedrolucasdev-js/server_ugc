@@ -28,8 +28,13 @@ export const staticUploads = fp(
       },
       setHeaders(response, filename) {
         response.header('X-Content-Type-Options', 'nosniff');
-        response.header('Content-Security-Policy', "default-src 'none'; sandbox");
-        const inline = INLINE_MEDIA.test(filename) && path.dirname(filename) === storagePaths.images;
+        response.header(
+          'Content-Security-Policy',
+          "default-src 'none'; sandbox",
+        );
+        const inline =
+          INLINE_MEDIA.test(filename) &&
+          path.dirname(filename) === storagePaths.images;
         if (!inline) response.header('Content-Disposition', 'attachment');
       },
     });

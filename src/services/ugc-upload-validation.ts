@@ -37,6 +37,7 @@ export function safeUploadName(name: string) {
   return (
     name.length > 0 &&
     name.length <= 240 &&
+    // eslint-disable-next-line no-control-regex -- bloquear caracteres de controle é o objetivo da regra
     !/[\x00-\x1f\x7f<>:"/\\|?*\u202a-\u202e\u2066-\u2069]|[ .]$/.test(name) &&
     !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name) &&
     !/\.(?:exe|dll|msi|bat|cmd|ps1|vbs|js|jar|scr|lnk|sh|html|hta|svg)\./i.test(
@@ -65,13 +66,20 @@ function validateGltfJson(json: string) {
 }
 
 function isLocalGltfResource(uri: string) {
-  if (/^data:(?:application\/(?:octet-stream|gltf-buffer)|image\/(?:png|jpeg|webp));base64,[a-z0-9+/=]+$/i.test(uri)) {
+  if (
+    /^data:(?:application\/(?:octet-stream|gltf-buffer)|image\/(?:png|jpeg|webp));base64,[a-z0-9+/=]+$/i.test(
+      uri,
+    )
+  ) {
     return true;
   }
   try {
     const parts = uri.replace(/^\.\//, '').split('/').map(decodeURIComponent);
-    return parts.every(part => safeUploadName(part) && /^[\p{L}\p{N}_. -]+$/u.test(part)) &&
-      /\.(?:bin|png|jpe?g|webp)$/i.test(parts.at(-1) ?? '');
+    return (
+      parts.every(
+        (part) => safeUploadName(part) && /^[\p{L}\p{N}_. -]+$/u.test(part),
+      ) && /\.(?:bin|png|jpe?g|webp)$/i.test(parts.at(-1) ?? '')
+    );
   } catch {
     return false;
   }
@@ -158,6 +166,7 @@ function verifyContent(ext: string, bytes: Buffer, size: number) {
   try {
     if (textFormats.has(ext)) {
       const value = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      // eslint-disable-next-line no-control-regex -- texto com bytes de controle é tratado como binário
       if (size > textLimit || /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(value))
         throw new Error();
       if (
@@ -187,7 +196,10 @@ export async function inspectZip(filename: string, allowed: string[]) {
     const archive = await openPromise(filename, { strictFileNames: true });
     try {
       if (archive.entryCount > zipEntryLimit) {
-        throw new AppError(`O ZIP aceita até ${zipEntryLimit} entradas, incluindo pastas.`, 413);
+        throw new AppError(
+          `O ZIP aceita até ${zipEntryLimit} entradas, incluindo pastas.`,
+          413,
+        );
       }
       let total = 0;
       for await (const entry of archive.eachEntry()) {
@@ -220,10 +232,16 @@ export async function inspectZip(filename: string, allowed: string[]) {
         const size = entry.uncompressedSize;
         total += size;
         if (total > zipExpandedLimit) {
-          throw new AppError(`O ZIP ultrapassa ${zipExpandedLimit / mebibyte} MB descompactados.`, 413);
+          throw new AppError(
+            `O ZIP ultrapassa ${zipExpandedLimit / mebibyte} MB descompactados.`,
+            413,
+          );
         }
         if (size > deliverableLimit) {
-          throw new AppError(`Cada arquivo dentro do ZIP pode ter até ${deliverableLimit / mebibyte} MB.`, 413);
+          throw new AppError(
+            `Cada arquivo dentro do ZIP pode ter até ${deliverableLimit / mebibyte} MB.`,
+            413,
+          );
         }
         if (ext === 'zip') {
           rejected = `${name} é um ZIP dentro do ZIP. Extraia o conteúdo ou envie-o separado.`;
@@ -264,7 +282,8 @@ export async function inspectZip(filename: string, allowed: string[]) {
     if (!formats.size) throw new Error();
   } catch (error) {
     if (error instanceof AppError && error.statusCode === 413) throw error;
-    if (rejected) throw AppError.badRequest(`ZIP inválido ou bloqueado: ${rejected}`);
+    if (rejected)
+      throw AppError.badRequest(`ZIP inválido ou bloqueado: ${rejected}`);
     throw AppError.badRequest(
       'ZIP inválido ou bloqueado. Confira os formatos permitidos e mantenha o pacote sem ZIPs aninhados.',
     );
@@ -278,11 +297,17 @@ export async function inspectZip(filename: string, allowed: string[]) {
  * removidos. Não decide se o pacote é seguro: nomes perigosos, entradas
  * criptografadas, links e conteúdo falso continuam para inspectZip recusar.
  */
-export async function stripUnsupportedZipEntries(filename: string, allowed: string[]) {
+export async function stripUnsupportedZipEntries(
+  filename: string,
+  allowed: string[],
+) {
   const removed: string[] = [];
   let archive;
   try {
-    archive = await openPromise(filename, { strictFileNames: true, lazyEntries: true });
+    archive = await openPromise(filename, {
+      strictFileNames: true,
+      lazyEntries: true,
+    });
   } catch {
     return removed; // inspectZip devolve o erro adequado.
   }
@@ -307,7 +332,10 @@ export async function stripUnsupportedZipEntries(filename: string, allowed: stri
   const skip = new Set(removed);
   const cleaned = filename + '.limpo';
   const output = new ZipArchive({ zlib: { level: 6 } });
-  const written = pipeline(output, createWriteStream(cleaned, { flags: 'wx', mode: 0o600 }));
+  const written = pipeline(
+    output,
+    createWriteStream(cleaned, { flags: 'wx', mode: 0o600 }),
+  );
   try {
     const source = await openPromise(filename, { strictFileNames: true });
     try {
@@ -318,14 +346,19 @@ export async function stripUnsupportedZipEntries(filename: string, allowed: stri
         const chunks: Buffer[] = [];
         for await (const chunk of stream) chunks.push(chunk as Buffer);
         const added = once(output, 'entry');
-        output.append(Buffer.concat(chunks), { name: entry.fileName, date: entry.getLastModDate() });
+        output.append(Buffer.concat(chunks), {
+          name: entry.fileName,
+          date: entry.getLastModDate(),
+        });
         await added; // um arquivo por vez na memória
         kept++;
       }
-      if (!kept) throw AppError.badRequest(
-        'O ZIP não tem nenhum arquivo em formato aceito. Formatos aceitos: ' +
-          allowed.map(value => '.' + value).join(', ') + '.',
-      );
+      if (!kept)
+        throw AppError.badRequest(
+          'O ZIP não tem nenhum arquivo em formato aceito. Formatos aceitos: ' +
+            allowed.map((value) => '.' + value).join(', ') +
+            '.',
+        );
     } finally {
       source.close();
     }
@@ -365,10 +398,15 @@ export async function validateUpload(
   if (ext === 'zip') await inspectZip(filename, formatsFor(category));
 }
 
-export async function scanUploadBatch(filenames: string[], scanRequired: boolean) {
+export async function scanUploadBatch(
+  filenames: string[],
+  scanRequired: boolean,
+) {
   const scanner = process.env.UGC_CLAMSCAN_PATH;
   // UGC_ANTIVIRUS_OPTIONAL=true: só para ambientes de demonstração sem ClamAV (ex.: Render grátis).
-  const optional = /^(1|true|yes|on)$/i.test(process.env.UGC_ANTIVIRUS_OPTIONAL ?? '');
+  const optional = /^(1|true|yes|on)$/i.test(
+    process.env.UGC_ANTIVIRUS_OPTIONAL ?? '',
+  );
   if (!scanner && (!scanRequired || optional)) return;
   if (!scanner)
     throw new AppError(

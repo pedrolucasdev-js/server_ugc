@@ -34,7 +34,7 @@ export interface ICreateCategoryDTO {
   status?: string;
 }
 
-export interface IUpdateCategoryDTO extends Partial<ICreateCategoryDTO> {}
+export type IUpdateCategoryDTO = Partial<ICreateCategoryDTO>;
 
 export interface ICategoryQueryDTO {
   search?: string;
@@ -77,16 +77,26 @@ export interface ICategoryRepository {
   findById(id: number): Promise<ICategory | null>;
   findBySlug(slug: string): Promise<ICategory | null>;
   findByName(parentId: number | null, name: string): Promise<ICategory | null>;
-  countProductsFromOtherCreators(categoryId: number, creatorId: number): Promise<number>;
+  countProductsFromOtherCreators(
+    categoryId: number,
+    creatorId: number,
+  ): Promise<number>;
   update(id: number, data: ICategoryUpdateData): Promise<ICategory>;
   updateChildrenAssetType(parentId: number, assetType: string): Promise<void>;
   delete(id: number): Promise<boolean>;
 }
 
 export interface ICategoryService {
-  createCategory(dto: ICreateCategoryDTO, actor: ICategoryActor): Promise<ICategory>;
+  createCategory(
+    dto: ICreateCategoryDTO,
+    actor: ICategoryActor,
+  ): Promise<ICategory>;
   listCategories(query?: ICategoryQueryDTO): Promise<ICategory[]>;
   getCategoryById(id: number): Promise<ICategory>;
-  updateCategory(id: number, dto: IUpdateCategoryDTO, actor: ICategoryActor): Promise<ICategory>;
+  updateCategory(
+    id: number,
+    dto: IUpdateCategoryDTO,
+    actor: ICategoryActor,
+  ): Promise<ICategory>;
   deleteCategory(id: number, actor: ICategoryActor): Promise<boolean>;
 }

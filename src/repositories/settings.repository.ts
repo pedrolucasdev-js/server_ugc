@@ -19,7 +19,11 @@ export class SettingsRepository {
       where: { setting_key: DEFAULT_FEE_KEY },
       select: settingsFields,
     });
-    if (!settings) throw new AppError('A configuração de taxa da plataforma está indisponível.', 503);
+    if (!settings)
+      throw new AppError(
+        'A configuração de taxa da plataforma está indisponível.',
+        503,
+      );
     return settings;
   }
 
@@ -31,7 +35,11 @@ export class SettingsRepository {
   public updateSettings(feeAmountCents: number, userId: number) {
     return prisma.platformSetting.update({
       where: { setting_key: DEFAULT_FEE_KEY },
-      data: { fee_amount_cents: feeAmountCents, is_active: true, updated_by_user_id: userId },
+      data: {
+        fee_amount_cents: feeAmountCents,
+        is_active: true,
+        updated_by_user_id: userId,
+      },
       select: settingsFields,
     });
   }

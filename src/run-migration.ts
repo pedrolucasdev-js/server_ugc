@@ -18,8 +18,11 @@ async function runMigration() {
       try {
         await prisma.$executeRawUnsafe(sql);
         console.log(`✅ Migration ${folder} aplicada com sucesso!`);
-      } catch (err: any) {
-        console.error(`❌ Erro na migration ${folder}:`, err.message);
+      } catch (err) {
+        console.error(
+          `❌ Erro na migration ${folder}:`,
+          err instanceof Error ? err.message : err,
+        );
       }
     }
   }

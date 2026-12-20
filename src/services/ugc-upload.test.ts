@@ -21,7 +21,10 @@ import {
   resolveUploadPath,
   validateProductAttachments,
 } from './product-attachments.js';
-import { inspectZip, stripUnsupportedZipEntries } from './ugc-upload-validation.js';
+import {
+  inspectZip,
+  stripUnsupportedZipEntries,
+} from './ugc-upload-validation.js';
 
 vi.mock('node:child_process', () => ({
   execFile: vi.fn((_command, _args, _options, callback) => callback(null, '')),
@@ -43,10 +46,12 @@ beforeAll(async () => {
 afterEach(async () => {
   vi.unstubAllEnvs();
   await Promise.all(
-    created.splice(0).flatMap((url) => [
-      unlink(resolveUploadPath(url)!),
-      unlink(path.resolve('.upload-owners', path.posix.basename(url))),
-    ]),
+    created
+      .splice(0)
+      .flatMap((url) => [
+        unlink(resolveUploadPath(url)!),
+        unlink(path.resolve('.upload-owners', path.posix.basename(url))),
+      ]),
   );
 });
 
@@ -75,7 +80,10 @@ function upload(
     headers: {
       'content-type': 'multipart/form-data; boundary=' + boundary,
       ...(authenticated
-        ? { authorization: 'Bearer ' + app.jwt.sign({ user_id: 1, role: 'creator' }) }
+        ? {
+            authorization:
+              'Bearer ' + app.jwt.sign({ user_id: 1, role: 'creator' }),
+          }
         : {}),
     },
   });
@@ -103,25 +111,48 @@ describe('upload UGC', () => {
       'Pacote/Codigo/addon/blender_manifest.toml': 'id = "x"',
       'Pacote/addon.zip': 'PK',
     });
-    const removidos = await stripUnsupportedZipEntries(pacote, ['fbx', 'txt', 'zip']);
+    const removidos = await stripUnsupportedZipEntries(pacote, [
+      'fbx',
+      'txt',
+      'zip',
+    ]);
     expect(removidos.sort()).toEqual([
       'Pacote/Codigo/addon/__init__.py',
       'Pacote/Codigo/addon/blender_manifest.toml',
       'Pacote/addon.zip',
     ]);
-    expect((await inspectZip(pacote, ['fbx', 'txt', 'zip'])).sort()).toEqual(['fbx', 'txt']);
-    expect(await stripUnsupportedZipEntries(pacote, ['fbx', 'txt', 'zip'])).toEqual([]);
+    expect((await inspectZip(pacote, ['fbx', 'txt', 'zip'])).sort()).toEqual([
+      'fbx',
+      'txt',
+    ]);
+    expect(
+      await stripUnsupportedZipEntries(pacote, ['fbx', 'txt', 'zip']),
+    ).toEqual([]);
   });
 
   it('recusa o ZIP quando nenhum arquivo tem formato aceito', async () => {
     const pacote = await zip({ 'codigo.py': 'print(1)' });
-    await expect(stripUnsupportedZipEntries(pacote, ['fbx'])).rejects.toThrow('nenhum arquivo em formato aceito');
+    await expect(stripUnsupportedZipEntries(pacote, ['fbx'])).rejects.toThrow(
+      'nenhum arquivo em formato aceito',
+    );
   });
 
   it('aceita vídeo MP4 no cadastro autenticado e rejeita formatos de imagem', async () => {
-    const clip = [{ filename: 'demonstracao.mp4', contents: '\x00\x00\x00\x18ftypisom', type: 'video/mp4' }];
+    const clip = [
+      {
+        filename: 'demonstracao.mp4',
+        contents: '\x00\x00\x00\x18ftypisom',
+        type: 'video/mp4',
+      },
+    ];
     expect((await upload('/product-video', clip, false)).statusCode).toBe(401);
-    expect((await upload('/product-video', [{ filename: 'capa.png', contents: 'imagem' }])).statusCode).toBe(400);
+    expect(
+      (
+        await upload('/product-video', [
+          { filename: 'capa.png', contents: 'imagem' },
+        ])
+      ).statusCode,
+    ).toBe(400);
 
     const response = await upload('/product-video', clip);
     expect(response.statusCode).toBe(201);
@@ -160,7 +191,9 @@ describe('upload UGC', () => {
       { filename: 'sistema.lua', contents: 'return 42' },
     ]);
     expect(result.statusCode).toBe(201);
-    created.push(...result.json().data.files.map((file: { url: string }) => file.url));
+    created.push(
+      ...result.json().data.files.map((file: { url: string }) => file.url),
+    );
   });
 
   it('valida os anexos da categoria antes de publicar', async () => {
@@ -189,19 +222,38 @@ describe('upload UGC', () => {
   it('mantém a prévia do entregável restrita à conta que fez o upload', async () => {
     vi.stubEnv('UGC_CLAMSCAN_PATH', 'scanner-test-double');
     const result = await upload('/model-3d', [
-      { filename: 'objeto.obj', contents: 'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3' },
+      {
+        filename: 'objeto.obj',
+        contents: 'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3',
+      },
     ]);
     expect(result.statusCode).toBe(201);
     const { url, stored_filename } = result.json().data;
     created.push(url);
     const preview = '/model-preview/' + stored_filename;
     expect((await app.inject(preview)).statusCode).toBe(403);
-    expect((await app.inject({
-      url: preview, headers: { authorization: 'Bearer ' + app.jwt.sign({ user_id: 2, role: 'buyer' }) },
-    })).statusCode).toBe(403);
-    expect((await app.inject({
-      url: preview, headers: { authorization: 'Bearer ' + app.jwt.sign({ user_id: 1, role: 'creator' }) },
-    })).statusCode).toBe(200);
+    expect(
+      (
+        await app.inject({
+          url: preview,
+          headers: {
+            authorization:
+              'Bearer ' + app.jwt.sign({ user_id: 2, role: 'buyer' }),
+          },
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect(
+      (
+        await app.inject({
+          url: preview,
+          headers: {
+            authorization:
+              'Bearer ' + app.jwt.sign({ user_id: 1, role: 'creator' }),
+          },
+        })
+      ).statusCode,
+    ).toBe(200);
   });
 
   it('inspeciona cada entrada dos ZIPs e bloqueia arquivos incompatíveis', async () => {
@@ -220,7 +272,10 @@ describe('upload UGC', () => {
 
   it('aceita ZIPs com até 1.000 entradas e identifica quando o limite é excedido', async () => {
     const files = Object.fromEntries(
-      Array.from({ length: 1000 }, (_, index) => [`item-${index}.txt`, 'Descrição']),
+      Array.from({ length: 1000 }, (_, index) => [
+        `item-${index}.txt`,
+        'Descrição',
+      ]),
     );
     const valid = await zip(files);
     expect(await inspectZip(valid, ['txt'])).toEqual(['txt']);
@@ -234,15 +289,30 @@ describe('upload UGC', () => {
 
   it('aceita referências a texturas locais em subpastas e recusa referências externas ou acima da pasta do modelo', async () => {
     vi.stubEnv('UGC_CLAMSCAN_PATH', 'scanner-test-double');
-    const model = (uri: string) => [{
-      filename: 'cidade.gltf',
-      contents: JSON.stringify({ asset: { version: '2.0' }, images: [{ uri }] }),
-    }];
-    const result = await upload('/model-3d?asset_type=maps', model('texturas/Meu%20Mapa.png'));
+    const model = (uri: string) => [
+      {
+        filename: 'cidade.gltf',
+        contents: JSON.stringify({
+          asset: { version: '2.0' },
+          images: [{ uri }],
+        }),
+      },
+    ];
+    const result = await upload(
+      '/model-3d?asset_type=maps',
+      model('texturas/Meu%20Mapa.png'),
+    );
     expect(result.statusCode).toBe(201);
     created.push(result.json().data.url);
-    for (const uri of ['https://example.com/mapa.png', '../mapa.png', '%2e%2e/mapa.png', 'dir%2fmapa.png']) {
-      expect((await upload('/model-3d?asset_type=maps', model(uri))).statusCode).toBe(400);
+    for (const uri of [
+      'https://example.com/mapa.png',
+      '../mapa.png',
+      '%2e%2e/mapa.png',
+      'dir%2fmapa.png',
+    ]) {
+      expect(
+        (await upload('/model-3d?asset_type=maps', model(uri))).statusCode,
+      ).toBe(400);
     }
   });
 });

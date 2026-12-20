@@ -1,4 +1,8 @@
-import { IUserWithoutPassword, IUpdateUserProfileDTO, UserRole } from './user.interface.js';
+import {
+  IUserWithoutPassword,
+  IUpdateUserProfileDTO,
+  UserRole,
+} from './user.interface.js';
 
 export interface IRegisterRequestDTO {
   username: string;
@@ -38,6 +42,9 @@ export interface IAuthService {
   register(dto: IRegisterRequestDTO): Promise<IAuthResponseDTO>;
   login(dto: ILoginRequestDTO): Promise<IAuthResponseDTO>;
   getProfile(userId: number): Promise<IUserWithoutPassword>;
-  updateProfile(userId: number, dto: IUpdateUserProfileDTO): Promise<IUserWithoutPassword>;
+  updateProfile(
+    userId: number,
+    dto: IUpdateUserProfileDTO,
+  ): Promise<IUserWithoutPassword>;
   findAll(): Promise<IUserWithoutPassword[]>;
 }

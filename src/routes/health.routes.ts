@@ -20,7 +20,10 @@ export const healthRoutes: FastifyPluginAsync = async (fastify) => {
       await prisma.$queryRaw`SELECT 1`;
       return { status: 'ok', database: 'up' };
     } catch (error) {
-      request.log.error({ err: error }, 'Health check: banco de dados indisponível');
+      request.log.error(
+        { err: error },
+        'Health check: banco de dados indisponível',
+      );
       return reply.status(503).send({ status: 'error', database: 'down' });
     }
   });

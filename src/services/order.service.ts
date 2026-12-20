@@ -1,4 +1,9 @@
-import { checkoutItemsSchema, ICreateOrderDTO, IOrder, IOrderItem } from '../interfaces/order.interface.js';
+import {
+  checkoutItemsSchema,
+  ICreateOrderDTO,
+  IOrder,
+  IOrderItem,
+} from '../interfaces/order.interface.js';
 import { INotification } from '../interfaces/notification.interface.js';
 import { OrderRepository } from '../repositories/order.repository.js';
 import { AppError } from '../errors/app-error.js';
@@ -6,9 +11,14 @@ import { AppError } from '../errors/app-error.js';
 export class OrderService {
   constructor(private readonly orderRepository: OrderRepository) {}
 
-  public async checkout(buyerId: number, dto: ICreateOrderDTO): Promise<IOrder> {
+  public async checkout(
+    buyerId: number,
+    dto: ICreateOrderDTO,
+  ): Promise<IOrder> {
     if (!buyerId || buyerId <= 0) {
-      throw AppError.unauthorized('Usuário não autenticado para realizar a compra.');
+      throw AppError.unauthorized(
+        'Usuário não autenticado para realizar a compra.',
+      );
     }
 
     if (!Array.isArray(dto?.items) || dto.items.length === 0) {
@@ -16,7 +26,9 @@ export class OrderService {
     }
     const items = checkoutItemsSchema.safeParse(dto.items);
     if (!items.success) {
-      throw AppError.badRequest('Confira os produtos e quantidades do carrinho.');
+      throw AppError.badRequest(
+        'Confira os produtos e quantidades do carrinho.',
+      );
     }
 
     return this.orderRepository.createOrder(buyerId, { items: items.data });
@@ -58,32 +70,49 @@ export class OrderService {
     return this.orderRepository.markAllNotificationsAsRead(userId);
   }
 
-  public async refund(orderId: number, userId: number, reason?: string): Promise<IOrder> {
+  public async refund(
+    orderId: number,
+    userId: number,
+    reason?: string,
+  ): Promise<IOrder> {
     const order = await this.orderRepository.findOrderById(orderId);
     if (!order) {
       throw AppError.notFound('Pedido não encontrado.');
     }
     if (order.buyer_id !== userId) {
-      throw AppError.forbidden('Você só pode solicitar reembolso dos seus próprios pedidos.');
+      throw AppError.forbidden(
+        'Você só pode solicitar reembolso dos seus próprios pedidos.',
+      );
     }
     if (order.asaas_checkout_id) {
-      throw AppError.conflict('Solicite o reembolso ao suporte da loja para processamento pelo Asaas.');
+      throw AppError.conflict(
+        'Solicite o reembolso ao suporte da loja para processamento pelo Asaas.',
+      );
     }
     if (order.downloaded_at || order.items?.some((it) => it.downloaded_at)) {
       throw AppError.forbidden(
-        'Reembolso não permitido: os arquivos 3D deste pedido já foram baixados e consumidos pelo comprador.'
+        'Reembolso não permitido: os arquivos 3D deste pedido já foram baixados e consumidos pelo comprador.',
       );
     }
-    return this.orderRepository.refundOrder(orderId, reason || 'Solicitado pelo cliente');
+    return this.orderRepository.refundOrder(
+      orderId,
+      reason || 'Solicitado pelo cliente',
+    );
   }
 
-  public async markDownloaded(orderId: number, userId: number, orderItemId?: number): Promise<void> {
+  public async markDownloaded(
+    orderId: number,
+    userId: number,
+    orderItemId?: number,
+  ): Promise<void> {
     const order = await this.orderRepository.findOrderById(orderId);
     if (!order) {
       throw AppError.notFound('Pedido não encontrado.');
     }
     if (order.buyer_id !== userId) {
-      throw AppError.forbidden('Você não tem permissão para alterar este pedido.');
+      throw AppError.forbidden(
+        'Você não tem permissão para alterar este pedido.',
+      );
     }
     await this.orderRepository.markOrderDownloaded(orderId, orderItemId);
   }

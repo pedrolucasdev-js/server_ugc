@@ -39,17 +39,19 @@ export class AppError extends Error {
 }
 
 /** Palavras que indicam detalhes internos (SQL, Prisma, segredos) que não podem vazar ao cliente. */
-const SENSITIVE_MESSAGE = /prisma|sql|mssql|select|insert|update|delete|table|database|password|token/i;
+const SENSITIVE_MESSAGE =
+  /prisma|sql|mssql|select|insert|update|delete|table|database|password|token/i;
 
 export function errorHandler(
   error: FastifyError | AppError | Error,
   request: FastifyRequest,
-  reply: FastifyReply
+  reply: FastifyReply,
 ): void {
   const timestamp = new Date().toISOString();
 
   if (error instanceof AppError) {
-    if (error.statusCode >= 500) request.log.error({ err: error }, error.message);
+    if (error.statusCode >= 500)
+      request.log.error({ err: error }, error.message);
     const response: IErrorResponse = {
       success: false,
       error: error.name,
@@ -79,7 +81,8 @@ export function errorHandler(
   const fastifyError = error as FastifyError;
   const statusCode = fastifyError.statusCode || 500;
   // Erros inesperados são registrados com stack completa; o cliente recebe só uma mensagem genérica.
-  if (statusCode >= 500) request.log.error({ err: error }, 'Erro não tratado na requisição');
+  if (statusCode >= 500)
+    request.log.error({ err: error }, 'Erro não tratado na requisição');
   if (statusCode === 401 && fastifyError.code?.startsWith('FST_JWT_')) {
     const response: IErrorResponse = {
       success: false,
@@ -91,10 +94,11 @@ export function errorHandler(
     reply.status(statusCode).send(response);
     return;
   }
-  
+
   // Sanitização estrita para não expor queries SQL, detalhes do Prisma, senhas ou tokens na web
   const rawMessage = error.message || '';
-  const isSensitiveLeak = statusCode >= 500 || SENSITIVE_MESSAGE.test(rawMessage);
+  const isSensitiveLeak =
+    statusCode >= 500 || SENSITIVE_MESSAGE.test(rawMessage);
 
   const safeMessage = isSensitiveLeak
     ? 'Ocorreu um erro ao processar sua requisição no servidor.'

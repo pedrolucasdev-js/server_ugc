@@ -23,12 +23,28 @@ export interface IChatCustomOrderProposal {
   platformFeeCents?: number | null;
   canManage?: boolean;
   canDelete?: boolean;
-  status: 'delivered' | 'pending' | 'accepted' | 'in_progress' | 'balance_paid' | 'release_pending' | 'completed' | 'rejected';
+  status:
+    | 'delivered'
+    | 'pending'
+    | 'accepted'
+    | 'in_progress'
+    | 'balance_paid'
+    | 'release_pending'
+    | 'completed'
+    | 'rejected';
   createdAt: string;
 }
 
-export type ChatProposalDetails = Pick<IChatCustomOrderProposal,
-  'title' | 'category' | 'description' | 'budget' | 'currency' | 'deadlineDays' | 'referenceImages'>;
+export type ChatProposalDetails = Pick<
+  IChatCustomOrderProposal,
+  | 'title'
+  | 'category'
+  | 'description'
+  | 'budget'
+  | 'currency'
+  | 'deadlineDays'
+  | 'referenceImages'
+>;
 
 export interface IChatMessage {
   id: string;
@@ -68,4 +84,3 @@ export interface ISendMessageDTO {
   attachments?: IChatAttachment[];
   proposal?: IChatCustomOrderProposal;
 }
-

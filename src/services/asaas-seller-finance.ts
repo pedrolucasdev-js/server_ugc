@@ -15,19 +15,29 @@ function cents(value: unknown): number {
 }
 
 function unavailable() {
-  return new AppError('Não foi possível conciliar os valores com o Asaas.', 502);
+  return new AppError(
+    'Não foi possível conciliar os valores com o Asaas.',
+    502,
+  );
 }
 
 async function readPages<T extends Entry>(
-  path: string, key: string, visit: (entry: T) => void, isComplete = () => false,
+  path: string,
+  key: string,
+  visit: (entry: T) => void,
+  isComplete = () => false,
 ) {
   const seen = new Set<string>();
   const separator = path.includes('?') ? '&' : '?';
   const limit = 100;
   let offset = 0;
   for (let pageIndex = 0; pageIndex < 50; pageIndex++) {
-    const page = await asaas<Page<T>>(`${path}${separator}limit=${limit}&offset=${offset}`, key);
-    if (!Array.isArray(page?.data) || typeof page.hasMore !== 'boolean') throw unavailable();
+    const page = await asaas<Page<T>>(
+      `${path}${separator}limit=${limit}&offset=${offset}`,
+      key,
+    );
+    if (!Array.isArray(page?.data) || typeof page.hasMore !== 'boolean')
+      throw unavailable();
     for (const entry of page.data) {
       if (typeof entry?.id !== 'string' || !entry.id) throw unavailable();
       if (!seen.has(entry.id)) {
@@ -46,7 +56,7 @@ async function readSplits(key: string) {
   let received = 0;
   let pending = 0;
   let pendingWithoutAmount = 0;
-  await readPages<Split>('/payments/splits/received', key, split => {
+  await readPages<Split>('/payments/splits/received', key, (split) => {
     if (split.status === 'DONE') received += cents(split.totalValue);
     if (split.status === 'AWAITING_CREDIT') {
       if (split.totalValue == null) pendingWithoutAmount++;
@@ -61,20 +71,34 @@ async function readProposalTransfers(sellerId: number) {
     where: { seller_id: sellerId, asaas_transfer_reference: { not: null } },
     select: { asaas_transfer_reference: true },
   });
-  const references = new Set(proposals.map(proposal => proposal.asaas_transfer_reference!));
+  const references = new Set(
+    proposals.map((proposal) => proposal.asaas_transfer_reference!),
+  );
   let received = 0;
   let pending = 0;
-  if (references.size === 0) return { received, pending, pendingWithoutAmount: 0 };
+  if (references.size === 0)
+    return { received, pending, pendingWithoutAmount: 0 };
 
   const key = getAsaasApiKey();
   if (!key) throw unavailable();
-  await readPages<Transfer>('/transfers?type=ASAAS_ACCOUNT', key, transfer => {
-    if (!transfer.externalReference || !references.delete(transfer.externalReference)) return;
-    if (transfer.status === 'DONE') received += cents(transfer.value);
-    if (['PENDING', 'IN_BANK_PROCESSING', 'BLOCKED'].includes(transfer.status)) {
-      pending += cents(transfer.value);
-    }
-  }, () => references.size === 0);
+  await readPages<Transfer>(
+    '/transfers?type=ASAAS_ACCOUNT',
+    key,
+    (transfer) => {
+      if (
+        !transfer.externalReference ||
+        !references.delete(transfer.externalReference)
+      )
+        return;
+      if (transfer.status === 'DONE') received += cents(transfer.value);
+      if (
+        ['PENDING', 'IN_BANK_PROCESSING', 'BLOCKED'].includes(transfer.status)
+      ) {
+        pending += cents(transfer.value);
+      }
+    },
+    () => references.size === 0,
+  );
   return { received, pending, pendingWithoutAmount: references.size };
 }
 
@@ -94,7 +118,8 @@ export async function getAsaasSellerFinance(sellerId: number) {
     balance: cents(balance?.balance) / 100,
     received: (splits.received + transfers.received) / 100,
     pending: (splits.pending + transfers.pending) / 100,
-    pendingWithoutAmount: splits.pendingWithoutAmount + transfers.pendingWithoutAmount,
+    pendingWithoutAmount:
+      splits.pendingWithoutAmount + transfers.pendingWithoutAmount,
     updatedAt: new Date().toISOString(),
   };
 }

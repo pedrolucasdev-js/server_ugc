@@ -18,11 +18,22 @@ import {
 const followRequestLimit = createRateLimiter(
   10,
   60 * 60 * 1000,
-  'Muitos pedidos para seguir em pouco tempo. Tente de novo mais tarde.'
+  'Muitos pedidos para seguir em pouco tempo. Tente de novo mais tarde.',
 );
 
-const ACTIONS: FollowAction[] = ['accept', 'reject', 'block', 'unblock', 'remove'];
-const LIST_STATUSES: FollowStatus[] = ['pending', 'accepted', 'rejected', 'blocked'];
+const ACTIONS: FollowAction[] = [
+  'accept',
+  'reject',
+  'block',
+  'unblock',
+  'remove',
+];
+const LIST_STATUSES: FollowStatus[] = [
+  'pending',
+  'accepted',
+  'rejected',
+  'blocked',
+];
 
 function requireUser(request: FastifyRequest) {
   const user = getAuthUser(request);
@@ -32,11 +43,14 @@ function requireUser(request: FastifyRequest) {
 
 function parseId(value: string, label: string) {
   const id = Number(value);
-  if (!Number.isSafeInteger(id) || id <= 0 || id > 2147483647) throw AppError.badRequest(`${label} inválido.`);
+  if (!Number.isSafeInteger(id) || id <= 0 || id > 2147483647)
+    throw AppError.badRequest(`${label} inválido.`);
   return id;
 }
 
-export const followRoutes: FastifyPluginAsync = async (fastify: FastifyInstance): Promise<void> => {
+export const followRoutes: FastifyPluginAsync = async (
+  fastify: FastifyInstance,
+): Promise<void> => {
   fastify.addHook('onSend', async (_request, reply) => {
     reply.header('Cache-Control', 'private, no-store');
   });
@@ -46,18 +60,30 @@ export const followRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
     '/sellers/:sellerId/followers',
     async (request) => {
       const sellerId = parseId(request.params.sellerId, 'Vendedor');
-      const page = Math.min(500, Math.max(1, Math.floor(Number(request.query.page) || 1)));
+      const page = Math.min(
+        500,
+        Math.max(1, Math.floor(Number(request.query.page) || 1)),
+      );
       return { success: true, data: await listPublicFollowers(sellerId, page) };
-    }
+    },
   );
 
   // ---- Lado do cliente ----
 
   // Situação do vínculo com um vendedor (e se já pode enviar mensagens)
-  fastify.get<{ Params: { sellerId: string } }>('/status/:sellerId', async (request) => {
-    const userId = requireUser(request);
-    return { success: true, data: await getFollowStatus(userId, parseId(request.params.sellerId, 'Vendedor')) };
-  });
+  fastify.get<{ Params: { sellerId: string } }>(
+    '/status/:sellerId',
+    async (request) => {
+      const userId = requireUser(request);
+      return {
+        success: true,
+        data: await getFollowStatus(
+          userId,
+          parseId(request.params.sellerId, 'Vendedor'),
+        ),
+      };
+    },
+  );
 
   // Pedir para seguir (com apresentação opcional)
   fastify.post<{ Params: { sellerId: string }; Body: { message?: string } }>(
@@ -67,15 +93,27 @@ export const followRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
       const userId = requireUser(request);
       followRequestLimit(userId);
       const sellerId = parseId(request.params.sellerId, 'Vendedor');
-      return { success: true, data: await requestFollow(userId, sellerId, request.body?.message) };
-    }
+      return {
+        success: true,
+        data: await requestFollow(userId, sellerId, request.body?.message),
+      };
+    },
   );
 
   // Deixar de seguir / cancelar pedido
-  fastify.delete<{ Params: { sellerId: string } }>('/:sellerId', async (request) => {
-    const userId = requireUser(request);
-    return { success: true, data: await unfollow(userId, parseId(request.params.sellerId, 'Vendedor')) };
-  });
+  fastify.delete<{ Params: { sellerId: string } }>(
+    '/:sellerId',
+    async (request) => {
+      const userId = requireUser(request);
+      return {
+        success: true,
+        data: await unfollow(
+          userId,
+          parseId(request.params.sellerId, 'Vendedor'),
+        ),
+      };
+    },
+  );
 
   // Vendedores que eu sigo ou pedi para seguir
   fastify.get('/following', async (request) => {
@@ -85,16 +123,23 @@ export const followRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
 
   // ---- Lado do vendedor ----
 
-  fastify.get<{ Querystring: { status?: string } }>('/followers', async (request) => {
-    const sellerId = requireUser(request);
-    const status = (request.query.status ?? 'pending') as FollowStatus;
-    if (!LIST_STATUSES.includes(status)) throw AppError.badRequest('Filtro inválido.');
-    return { success: true, data: await listFollowers(sellerId, status) };
-  });
+  fastify.get<{ Querystring: { status?: string } }>(
+    '/followers',
+    async (request) => {
+      const sellerId = requireUser(request);
+      const status = (request.query.status ?? 'pending') as FollowStatus;
+      if (!LIST_STATUSES.includes(status))
+        throw AppError.badRequest('Filtro inválido.');
+      return { success: true, data: await listFollowers(sellerId, status) };
+    },
+  );
 
   fastify.get('/followers/pending-count', async (request) => {
     const sellerId = requireUser(request);
-    return { success: true, data: { pending: await countPendingFollowers(sellerId) } };
+    return {
+      success: true,
+      data: { pending: await countPendingFollowers(sellerId) },
+    };
   });
 
   // Aprovar, recusar, bloquear, desbloquear ou remover um cliente
@@ -104,9 +149,13 @@ export const followRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
     async (request) => {
       const sellerId = requireUser(request);
       const action = request.body?.action as FollowAction;
-      if (!ACTIONS.includes(action)) throw AppError.badRequest('Ação inválida.');
+      if (!ACTIONS.includes(action))
+        throw AppError.badRequest('Ação inválida.');
       const followerId = parseId(request.params.followerId, 'Cliente');
-      return { success: true, data: await respondToFollower(sellerId, followerId, action) };
-    }
+      return {
+        success: true,
+        data: await respondToFollower(sellerId, followerId, action),
+      };
+    },
   );
 };

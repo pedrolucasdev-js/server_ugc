@@ -10,7 +10,9 @@ import path from 'node:path';
  *  - .upload-owners/   dono de cada entregável enviado (controle de acesso)
  *  - .upload-staging/  área temporária durante validação/antivírus
  */
-const storageRoot = path.resolve(process.env.STORAGE_DIR?.trim() || process.cwd());
+const storageRoot = path.resolve(
+  process.env.STORAGE_DIR?.trim() || process.cwd(),
+);
 
 export const storagePaths = {
   root: storageRoot,

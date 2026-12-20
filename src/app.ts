@@ -4,7 +4,11 @@ import fastifyMultipart from '@fastify/multipart';
 import fastifySwagger from '@fastify/swagger';
 import fastifySwaggerUi from '@fastify/swagger-ui';
 import Fastify, { FastifyInstance } from 'fastify';
-import { allowedOrigins, envConfig, productionWarnings } from './config/env.config.js';
+import {
+  allowedOrigins,
+  envConfig,
+  productionWarnings,
+} from './config/env.config.js';
 import { swaggerOptions, swaggerUiOptions } from './docs/swagger.config.js';
 import { errorHandler } from './errors/app-error.js';
 import { prisma } from './lib/prisma.js';
@@ -13,7 +17,10 @@ import { securityHeaders } from './plugins/security-headers.js';
 import { staticUploads } from './plugins/static-uploads.js';
 import { healthRoutes } from './routes/health.routes.js';
 import { appRoutes } from './routes/index.js';
-import { startCheckoutExpiryJob, stopCheckoutExpiryJob } from './services/checkout-expiry.service.js';
+import {
+  startCheckoutExpiryJob,
+  stopCheckoutExpiryJob,
+} from './services/checkout-expiry.service.js';
 
 /** Campos que nunca devem aparecer nos logs. */
 const REDACTED_LOG_PATHS = [
@@ -113,7 +120,9 @@ export class App {
 
   private registerMiddlewares(): void {
     this.fastify.register(jsonParser);
-    this.fastify.register(securityHeaders, { hsts: envConfig.env === 'production' });
+    this.fastify.register(securityHeaders, {
+      hsts: envConfig.env === 'production',
+    });
     this.fastify.setErrorHandler(errorHandler);
 
     this.fastify.get('/', async () => ({
@@ -125,7 +134,10 @@ export class App {
 
     // Caso a API seja acessada diretamente (sem o Nginx), pede aos robôs que não a rastreiem.
     this.fastify.get('/robots.txt', async (_request, reply) =>
-      reply.type('text/plain; charset=utf-8').send('User-agent: *\nDisallow: /\n'));
+      reply
+        .type('text/plain; charset=utf-8')
+        .send('User-agent: *\nDisallow: /\n'),
+    );
   }
 
   private async registerRoutes(): Promise<void> {
@@ -136,20 +148,28 @@ export class App {
   }
 
   /** Inicia o servidor HTTP e as rotinas de fundo. */
-  public async start(port = envConfig.port, host = envConfig.host): Promise<string> {
+  public async start(
+    port = envConfig.port,
+    host = envConfig.host,
+  ): Promise<string> {
     await this.initialize();
 
     const address = await this.fastify.listen({ port, host });
-    this.fastify.log.info(`Servidor iniciado em ${address} (NODE_ENV=${envConfig.env})`);
+    this.fastify.log.info(
+      `Servidor iniciado em ${address} (NODE_ENV=${envConfig.env})`,
+    );
     for (const warning of productionWarnings()) this.fastify.log.warn(warning);
 
     if (envConfig.enableBackgroundJobs) {
       // Devolve à loja os itens de checkouts que não foram pagos dentro do prazo.
       startCheckoutExpiryJob((message) => this.fastify.log.info(message));
     } else {
-      this.fastify.log.info('Rotinas de fundo desativadas nesta instância (ENABLE_BACKGROUND_JOBS=false).');
+      this.fastify.log.info(
+        'Rotinas de fundo desativadas nesta instância (ENABLE_BACKGROUND_JOBS=false).',
+      );
     }
-    if (envConfig.enableApiDocs) this.fastify.log.info(`Documentação Swagger em ${address}/docs`);
+    if (envConfig.enableApiDocs)
+      this.fastify.log.info(`Documentação Swagger em ${address}/docs`);
 
     return address;
   }

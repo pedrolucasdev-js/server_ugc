@@ -4,7 +4,11 @@ import { AppError } from '../errors/app-error.js';
  * Limite simples em memória (por processo) de ações por usuário numa janela de tempo.
  * Suficiente para uma instância da API; com várias instâncias, troque por Redis.
  */
-export function createRateLimiter(maxHits: number, windowMs: number, message: string) {
+export function createRateLimiter(
+  maxHits: number,
+  windowMs: number,
+  message: string,
+) {
   const hits = new Map<string, number[]>();
 
   return function hit(key: string | number, now = Date.now()) {

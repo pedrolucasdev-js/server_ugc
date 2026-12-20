@@ -12,24 +12,28 @@ const RAW_BODY_ROUTES = ['/stripe/webhook'];
  */
 export const jsonParser = fp(
   async (fastify: FastifyInstance) => {
-    fastify.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body: string, done) => {
-      const pathname = request.url.split('?')[0] ?? '';
-      if (RAW_BODY_ROUTES.some((route) => pathname.endsWith(route))) {
-        done(null, body);
-        return;
-      }
-      if (!body || body.trim() === '') {
-        done(null, {});
-        return;
-      }
-      try {
-        done(null, JSON.parse(body));
-      } catch (err) {
-        const error = err as Error & { statusCode?: number };
-        error.statusCode = 400;
-        done(error, undefined);
-      }
-    });
+    fastify.addContentTypeParser(
+      'application/json',
+      { parseAs: 'string' },
+      (request, body: string, done) => {
+        const pathname = request.url.split('?')[0] ?? '';
+        if (RAW_BODY_ROUTES.some((route) => pathname.endsWith(route))) {
+          done(null, body);
+          return;
+        }
+        if (!body || body.trim() === '') {
+          done(null, {});
+          return;
+        }
+        try {
+          done(null, JSON.parse(body));
+        } catch (err) {
+          const error = err as Error & { statusCode?: number };
+          error.statusCode = 400;
+          done(error, undefined);
+        }
+      },
+    );
   },
   { name: 'json-parser' },
 );

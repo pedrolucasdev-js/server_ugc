@@ -1,5 +1,9 @@
 import { CustomOrderRepository } from '../repositories/custom-order.repository.js';
-import { ICreateCustomOrderDTO, ICustomOrder, IUpdateCustomOrderStatusDTO } from '../interfaces/custom-order.interface.js';
+import {
+  ICreateCustomOrderDTO,
+  ICustomOrder,
+  IUpdateCustomOrderStatusDTO,
+} from '../interfaces/custom-order.interface.js';
 import { AppError } from '../errors/app-error.js';
 import { prisma } from '../lib/prisma.js';
 import { requireCanMessage } from './follow.service.js';
@@ -7,7 +11,10 @@ import { requireCanMessage } from './follow.service.js';
 export class CustomOrderService {
   constructor(private readonly customOrderRepository: CustomOrderRepository) {}
 
-  public async create(buyerId: number, data: ICreateCustomOrderDTO): Promise<ICustomOrder> {
+  public async create(
+    buyerId: number,
+    data: ICreateCustomOrderDTO,
+  ): Promise<ICustomOrder> {
     const sellerId = Number(data.seller_id);
     if (!Number.isSafeInteger(sellerId) || sellerId <= 0) {
       throw AppError.badRequest('O vendedor (seller_id) é obrigatório.');
@@ -16,7 +23,9 @@ export class CustomOrderService {
     // Pedido personalizado é um contato direto: exige o mesmo vínculo aprovado do chat.
     await requireCanMessage(buyerId, sellerId);
     if (!data.title?.trim()) {
-      throw AppError.badRequest('O título do pedido personalizado é obrigatório.');
+      throw AppError.badRequest(
+        'O título do pedido personalizado é obrigatório.',
+      );
     }
     if (!data.description?.trim()) {
       throw AppError.badRequest('A descrição do pedido é obrigatória.');
@@ -36,7 +45,9 @@ export class CustomOrderService {
           is_read: false,
         },
       });
-    } catch {}
+    } catch {
+      /* a notificação é opcional: o pedido já foi criado */
+    }
 
     return order;
   }
@@ -60,21 +71,32 @@ export class CustomOrderService {
   public async updateStatus(
     id: number,
     sellerId: number,
-    data: IUpdateCustomOrderStatusDTO
+    data: IUpdateCustomOrderStatusDTO,
   ): Promise<ICustomOrder> {
-    if (!['pending', 'accepted', 'in_progress', 'completed', 'rejected', 'cancelled'].includes(data.status)) {
+    if (
+      ![
+        'pending',
+        'accepted',
+        'in_progress',
+        'completed',
+        'rejected',
+        'cancelled',
+      ].includes(data.status)
+    ) {
       throw AppError.badRequest('Status inválido.');
     }
     const existing = await this.getById(id);
     if (existing.seller_id !== sellerId) {
-      throw AppError.forbidden('Você só pode alterar status de pedidos destinados a você.');
+      throw AppError.forbidden(
+        'Você só pode alterar status de pedidos destinados a você.',
+      );
     }
 
     const [payment] = await prisma.$queryRaw<{ payment_enabled: boolean }[]>`
       SELECT payment_enabled FROM custom_orders WHERE custom_order_id = ${id}
     `;
-    if (payment?.payment_enabled) throw AppError.conflict('Atualize esta proposta pelo chat.');
+    if (payment?.payment_enabled)
+      throw AppError.conflict('Atualize esta proposta pelo chat.');
     return this.customOrderRepository.updateStatus(id, data);
   }
 }
-
