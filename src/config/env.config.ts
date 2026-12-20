@@ -101,6 +101,9 @@ export function productionWarnings(source: NodeJS.ProcessEnv = process.env): str
     warnings.push('ASAAS_SUBACCOUNT_ENCRYPTION_KEY ausente ou inválida.');
   }
   if (!source.UGC_CLAMSCAN_PATH) warnings.push('UGC_CLAMSCAN_PATH vazio: uploads não passam por antivírus.');
+  if (/^(1|true|yes|on)$/i.test(source.UGC_ANTIVIRUS_OPTIONAL ?? '')) {
+    warnings.push('UGC_ANTIVIRUS_OPTIONAL ativo: arquivos 3D são aceitos sem antivírus (use só em demonstração).');
+  }
   if (!source.TRUST_PROXY || source.TRUST_PROXY === 'false') {
     warnings.push('TRUST_PROXY=false: atrás do Nginx, o IP real do cliente (rate limit) não será identificado.');
   }

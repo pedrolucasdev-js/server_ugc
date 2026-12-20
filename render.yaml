@@ -1,0 +1,67 @@
+# ---------------------------------------------------------------------------
+# Render Blueprint: API em ambiente de TESTE/DEMONSTRAÇÃO (plano grátis).
+# Passo a passo completo em DEPLOY_TESTE.md.
+#
+# Limitações do plano grátis:
+#  - a instância "dorme" após ~15 min sem acesso (o 1º acesso leva ~50 s);
+#  - o disco não é permanente: uploads somem a cada deploy ou reinício;
+#  - 512 MB de RAM: por isso o ClamAV fica desligado (UGC_ANTIVIRUS_OPTIONAL).
+# Para produção use o VPS (deploy/README.md na raiz do projeto).
+# ---------------------------------------------------------------------------
+services:
+  - type: web
+    name: marketplace-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # ---- fixos ----
+      - key: NODE_ENV
+        value: production
+      - key: INSTALL_CLAMAV # build arg do Dockerfile: imagem menor, sem antivírus
+        value: "false"
+      - key: UGC_ANTIVIRUS_OPTIONAL
+        value: "true"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: ENABLE_API_DOCS # /docs aberto para facilitar a apresentação
+        value: "true"
+      - key: LOG_LEVEL
+        value: info
+      - key: ASAAS_ENV
+        value: sandbox
+
+      # ---- gerados pelo Render ----
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ASAAS_WEBHOOK_TOKEN
+        generateValue: true
+      - key: ASAAS_TRANSFER_VALIDATION_TOKEN
+        generateValue: true
+
+      # ---- preenchidos por você no painel (sync: false = o Render pergunta) ----
+      - key: DATABASE_URL # connection string do Azure SQL
+        sync: false
+      - key: DATA_ENCRYPTION_KEY # 64 caracteres hex: npm run security:generate-key
+        sync: false
+      - key: ASAAS_SUBACCOUNT_ENCRYPTION_KEY # 64 caracteres hex (outra chave)
+        sync: false
+      - key: CLIENT_URL # endereço do front na Vercel, ex.: https://seu-projeto.vercel.app
+        sync: false
+      - key: CORS_ORIGIN # opcional: outras origens separadas por vírgula
+        sync: false
+      - key: ASAAS_SANDBOX_API_KEY
+        sync: false
+      - key: ASAAS_CHECKOUT_CLIENT_URL # mesmo valor de CLIENT_URL
+        sync: false
+      - key: ASAAS_WEBHOOK_URL # https://<sua-api>.onrender.com/api/asaas/webhook
+        sync: false
+      - key: STRIPE_SECRET_KEY # opcional, chave de TESTE (sk_test_...)
+        sync: false
+      - key: STRIPE_PUBLISHABLE_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false

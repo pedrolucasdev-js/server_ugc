@@ -367,7 +367,9 @@ export async function validateUpload(
 
 export async function scanUploadBatch(filenames: string[], scanRequired: boolean) {
   const scanner = process.env.UGC_CLAMSCAN_PATH;
-  if (!scanner && !scanRequired) return;
+  // UGC_ANTIVIRUS_OPTIONAL=true: só para ambientes de demonstração sem ClamAV (ex.: Render grátis).
+  const optional = /^(1|true|yes|on)$/i.test(process.env.UGC_ANTIVIRUS_OPTIONAL ?? '');
+  if (!scanner && (!scanRequired || optional)) return;
   if (!scanner)
     throw new AppError(
       'A verificação antivírus está indisponível. Tente novamente mais tarde.',

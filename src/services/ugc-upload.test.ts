@@ -153,6 +153,16 @@ describe('upload UGC', () => {
     ).toBe(503);
   });
 
+  it('aceita entregáveis sem antivírus só quando UGC_ANTIVIRUS_OPTIONAL está ativo', async () => {
+    vi.stubEnv('UGC_CLAMSCAN_PATH', '');
+    vi.stubEnv('UGC_ANTIVIRUS_OPTIONAL', 'true');
+    const result = await upload('/models-3d?asset_type=scripts', [
+      { filename: 'sistema.lua', contents: 'return 42' },
+    ]);
+    expect(result.statusCode).toBe(201);
+    created.push(...result.json().data.files.map((file: { url: string }) => file.url));
+  });
+
   it('valida os anexos da categoria antes de publicar', async () => {
     vi.stubEnv('UGC_CLAMSCAN_PATH', 'scanner-test-double');
     const result = await upload('/models-3d?asset_type=scripts', [
