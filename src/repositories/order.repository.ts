@@ -188,7 +188,7 @@ export class OrderRepository {
       if (coupon && payment && 'couponCode' in payment) {
         // Trava o cupom e confere os limites de uso de novo, evitando que dois
         // checkouts simultâneos passem do limite.
-        await tx.$queryRaw`SELECT coupon_id FROM coupons WHERE coupon_id = ${coupon.coupon.coupon_id} FOR UPDATE`;
+        await tx.$queryRaw`SELECT coupon_id FROM coupons WITH (UPDLOCK, HOLDLOCK) WHERE coupon_id = ${coupon.coupon.coupon_id}`;
         const again = await evaluateCoupon(
           payment.couponCode,
           buyerId,

@@ -3,32 +3,32 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlserver"
   url      = env("DATABASE_URL")
 }
 
 model User {
   user_id               Int      @id @default(autoincrement()) @map("user_id")
-  username              String   @unique @db.VarChar(50)
-  email                 String   @unique @db.VarChar(255)
-  password_hash         String   @map("password_hash") @db.VarChar(255)
-  avatar_url            String?  @map("avatar_url") @db.Text
-  roblox_user_id        String?  @map("roblox_user_id") @db.VarChar(50)
-  role                  String   @default("buyer") @db.VarChar(20) // buyer, creator, admin
+  username              String   @unique @db.NVarChar(50)
+  email                 String   @unique @db.NVarChar(255)
+  password_hash         String   @map("password_hash") @db.NVarChar(255)
+  avatar_url            String?  @map("avatar_url") @db.NVarChar(MAX)
+  roblox_user_id        String?  @map("roblox_user_id") @db.NVarChar(50)
+  role                  String   @default("buyer") @db.NVarChar(20) // buyer, creator, admin
   masterrole            Boolean  @default(false) @map("masterrole")
-  status                String   @default("active") @db.VarChar(20) // active, suspended, banned
-  bio                   String?  @db.Text
-  banner_url            String?  @map("banner_url") @db.Text
-  pix_key               String?  @map("pix_key") @db.VarChar(1000) // criptografado (AES-256-GCM)
-  stripe_account_id     String?  @map("stripe_account_id") @db.VarChar(100)
-  stripe_account_status String?  @default("unconfigured") @map("stripe_account_status") @db.VarChar(30) // unconfigured, pending, active
-  bank_name             String?  @map("bank_name") @db.VarChar(1000)
-  bank_agency           String?  @map("bank_agency") @db.VarChar(1000)
-  bank_account          String?  @map("bank_account") @db.VarChar(1000)
-  bank_account_type     String?  @default("corrente") @map("bank_account_type") @db.VarChar(20) // corrente, poupanca
-  bank_holder_name      String?  @map("bank_holder_name") @db.VarChar(1000)
-  bank_holder_document  String?  @map("bank_holder_document") @db.VarChar(1000) // CPF ou CNPJ (criptografado)
-  roblox_profile_url    String?  @map("roblox_profile_url") @db.VarChar(255)
+  status                String   @default("active") @db.NVarChar(20) // active, suspended, banned
+  bio                   String?  @db.NVarChar(MAX)
+  banner_url            String?  @map("banner_url") @db.NVarChar(MAX)
+  pix_key               String?  @map("pix_key") @db.NVarChar(1000) // criptografado (AES-256-GCM)
+  stripe_account_id     String?  @map("stripe_account_id") @db.NVarChar(100)
+  stripe_account_status String?  @default("unconfigured") @map("stripe_account_status") @db.NVarChar(30) // unconfigured, pending, active
+  bank_name             String?  @map("bank_name") @db.NVarChar(1000)
+  bank_agency           String?  @map("bank_agency") @db.NVarChar(1000)
+  bank_account          String?  @map("bank_account") @db.NVarChar(1000)
+  bank_account_type     String?  @default("corrente") @map("bank_account_type") @db.NVarChar(20) // corrente, poupanca
+  bank_holder_name      String?  @map("bank_holder_name") @db.NVarChar(1000)
+  bank_holder_document  String?  @map("bank_holder_document") @db.NVarChar(1000) // CPF ou CNPJ (criptografado)
+  roblox_profile_url    String?  @map("roblox_profile_url") @db.NVarChar(255)
   created_at            DateTime @default(now()) @map("created_at")
   updated_at            DateTime @updatedAt @map("updated_at")
 
@@ -56,9 +56,9 @@ model User {
 
 model AsaasSellerAccount {
   user_id        Int       @id
-  account_id     String?   @db.VarChar(100)
-  wallet_id      String?   @db.VarChar(100)
-  encrypted_key  String?   @db.Text
+  account_id     String?   @db.NVarChar(100)
+  wallet_id      String?   @db.NVarChar(100)
+  encrypted_key  String?   @db.NVarChar(MAX)
   requested_at   DateTime  @default(now())
   provisioned_at DateTime?
   user           User      @relation(fields: [user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
@@ -68,9 +68,9 @@ model AsaasSellerAccount {
 
 model AsaasSandboxSellerAccount {
   user_id        Int       @id
-  account_id     String?   @db.VarChar(100)
-  wallet_id      String?   @db.VarChar(100)
-  encrypted_key  String?   @db.Text
+  account_id     String?   @db.NVarChar(100)
+  wallet_id      String?   @db.NVarChar(100)
+  encrypted_key  String?   @db.NVarChar(MAX)
   requested_at   DateTime  @default(now())
   provisioned_at DateTime?
   user           User      @relation(fields: [user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
@@ -83,15 +83,15 @@ model AsaasSandboxSellerAccount {
 model SellerWithdrawal {
   withdrawal_id      Int       @id @default(autoincrement())
   user_id            Int
-  environment        String    @db.VarChar(10)
+  environment        String    @db.NVarChar(10)
   value_cents        Int
-  status             String    @default("requested") @db.VarChar(20)
-  external_reference String    @unique @db.VarChar(60)
-  asaas_transfer_id  String?   @db.VarChar(100)
-  pix_key_masked     String    @db.VarChar(100)
-  destination_hash   String?   @db.VarChar(64)
-  failure_reason     String?   @db.VarChar(300)
-  requested_ip       String?   @db.VarChar(64)
+  status             String    @default("requested") @db.NVarChar(20)
+  external_reference String    @unique @db.NVarChar(60)
+  asaas_transfer_id  String?   @db.NVarChar(100)
+  pix_key_masked     String    @db.NVarChar(100)
+  destination_hash   String?   @db.NVarChar(64)
+  failure_reason     String?   @db.NVarChar(300)
+  requested_ip       String?   @db.NVarChar(64)
   requested_at       DateTime  @default(now())
   updated_at         DateTime  @default(now()) @updatedAt
   completed_at       DateTime?
@@ -108,12 +108,12 @@ model Category {
   // Subcategoria (parent_id preenchido) é cadastrada pelos vendedores.
   parent_id   Int?     @map("parent_id")
   created_by  Int?     @map("created_by")
-  name        String   @db.VarChar(100)
-  slug        String   @unique @db.VarChar(150)
-  asset_type  String   @db.VarChar(20) // hat, shirt, pants, accessory, gear, other
-  description String?  @db.Text
-  icon_url    String?  @map("icon_url") @db.Text
-  status      String   @default("active") @db.VarChar(20) // active, inactive
+  name        String   @db.NVarChar(100)
+  slug        String   @unique @db.NVarChar(150)
+  asset_type  String   @db.NVarChar(20) // hat, shirt, pants, accessory, gear, other
+  description String?  @db.NVarChar(MAX)
+  icon_url    String?  @map("icon_url") @db.NVarChar(MAX)
+  status      String   @default("active") @db.NVarChar(20) // active, inactive
   created_at  DateTime @default(now()) @map("created_at")
   updated_at  DateTime @updatedAt @map("updated_at")
 
@@ -133,30 +133,30 @@ model Product {
   item_id         Int     @id @default(autoincrement()) @map("item_id")
   creator_id      Int?    @map("creator_id")
   category_id     Int?    @map("category_id")
-  title           String  @db.VarChar(150)
-  description     String? @db.Text
+  title           String  @db.NVarChar(150)
+  description     String? @db.NVarChar(MAX)
   price           Decimal @db.Decimal(10, 2)
   currency        String  @default("BRL") @db.Char(3)
-  roblox_asset_id String? @map("roblox_asset_id") @db.VarChar(50)
-  asset_type      String  @map("asset_type") @db.VarChar(20) // hat, shirt, pants, accessory, gear, other
-  thumbnail_url   String? @map("thumbnail_url") @db.Text
+  roblox_asset_id String? @map("roblox_asset_id") @db.NVarChar(50)
+  asset_type      String  @map("asset_type") @db.NVarChar(20) // hat, shirt, pants, accessory, gear, other
+  thumbnail_url   String? @map("thumbnail_url") @db.NVarChar(MAX)
 
   // Fotos em múltiplos ângulos para visualização completa no catálogo
-  image_front_url String? @map("image_front_url") @db.Text
-  image_back_url  String? @map("image_back_url") @db.Text
-  image_left_url  String? @map("image_left_url") @db.Text
-  image_right_url String? @map("image_right_url") @db.Text
+  image_front_url String? @map("image_front_url") @db.NVarChar(MAX)
+  image_back_url  String? @map("image_back_url") @db.NVarChar(MAX)
+  image_left_url  String? @map("image_left_url") @db.NVarChar(MAX)
+  image_right_url String? @map("image_right_url") @db.NVarChar(MAX)
 
-  preview_images    String?  @map("preview_images") @db.Text // JSON
-  preview_videos    String?  @db.Text
-  model_3d_url      String?  @map("model_3d_url") @db.Text // URL do arquivo 3D principal para download e visualização
-  model_3d_filename String?  @map("model_3d_filename") @db.VarChar(255) // Nome original: ex: "espada.rbxm"
-  model_3d_format   String?  @map("model_3d_format") @db.VarChar(20) // rbxm, rbxmx, obj, fbx, glb, zip
+  preview_images    String?  @map("preview_images") @db.NVarChar(MAX) // JSON
+  preview_videos    String?  @db.NVarChar(MAX)
+  model_3d_url      String?  @map("model_3d_url") @db.NVarChar(MAX) // URL do arquivo 3D principal para download e visualização
+  model_3d_filename String?  @map("model_3d_filename") @db.NVarChar(255) // Nome original: ex: "espada.rbxm"
+  model_3d_format   String?  @map("model_3d_format") @db.NVarChar(20) // rbxm, rbxmx, obj, fbx, glb, zip
   model_3d_filesize Int?     @map("model_3d_filesize") // Tamanho em bytes
-  model_3d_files    String?  @map("model_3d_files") @db.Text // JSON com array de arquivos: [{ url, filename, stored_filename, format, filesize }]
-  status            String   @default("draft") @db.VarChar(20) // draft, pending_review, published, rejected, archived
+  model_3d_files    String?  @map("model_3d_files") @db.NVarChar(MAX) // JSON com array de arquivos: [{ url, filename, stored_filename, format, filesize }]
+  status            String   @default("draft") @db.NVarChar(20) // draft, pending_review, published, rejected, archived
   reserved_order_id Int?
-  tags              String?  @map("tags") @db.Text // JSON
+  tags              String?  @map("tags") @db.NVarChar(MAX) // JSON
   created_at        DateTime @default(now()) @map("created_at")
   updated_at        DateTime @updatedAt @map("updated_at")
 
@@ -179,15 +179,15 @@ model Order {
   total_price              Decimal   @db.Decimal(10, 2)
   currency                 String    @default("BRL") @db.Char(3)
   total_robux              Int       @default(0) @map("total_robux")
-  status                   String    @default("completed") @db.VarChar(20) // pending, completed, cancelled, refunded
-  transaction_code         String    @unique @map("transaction_code") @db.VarChar(50)
-  stripe_session_id        String?   @map("stripe_session_id") @db.VarChar(255)
-  asaas_checkout_id        String?   @db.VarChar(100)
-  stripe_payment_intent_id String?   @map("stripe_payment_intent_id") @db.VarChar(255)
+  status                   String    @default("completed") @db.NVarChar(20) // pending, completed, cancelled, refunded
+  transaction_code         String    @unique @map("transaction_code") @db.NVarChar(50)
+  stripe_session_id        String?   @map("stripe_session_id") @db.NVarChar(255)
+  asaas_checkout_id        String?   @db.NVarChar(100)
+  stripe_payment_intent_id String?   @map("stripe_payment_intent_id") @db.NVarChar(255)
   platform_fee             Decimal?  @default(0) @map("platform_fee") @db.Decimal(10, 2) // Taxa registrada no pedido
   coupon_id                Int?      @map("coupon_id")
   discount_amount          Decimal   @default(0) @map("discount_amount") @db.Decimal(10, 2) // Desconto do cupom (sai do valor do vendedor)
-  refund_reason            String?   @map("refund_reason") @db.Text
+  refund_reason            String?   @map("refund_reason") @db.NVarChar(MAX)
   refunded_at              DateTime? @map("refunded_at")
   downloaded_at            DateTime? @map("downloaded_at")
   created_at               DateTime  @default(now()) @map("created_at")
@@ -200,8 +200,6 @@ model Order {
   @@index([coupon_id])
   @@index([buyer_id])
   @@index([status])
-  @@index([stripe_session_id])
-  @@index([stripe_payment_intent_id])
   @@map("orders")
 }
 
@@ -232,9 +230,9 @@ model OrderItem {
 model Notification {
   notification_id Int      @id @default(autoincrement()) @map("notification_id")
   user_id         Int      @map("user_id") // vendedor notificado
-  title           String   @db.VarChar(150)
-  message         String   @db.Text
-  type            String   @default("sale") @db.VarChar(30) // sale, system
+  title           String   @db.NVarChar(150)
+  message         String   @db.NVarChar(MAX)
+  type            String   @default("sale") @db.NVarChar(30) // sale, system
   is_read         Boolean  @default(false) @map("is_read")
   order_id        Int?     @map("order_id")
   created_at      DateTime @default(now()) @map("created_at")
@@ -252,7 +250,7 @@ model Review {
   buyer_id   Int      @map("buyer_id")
   product_id Int?     @map("product_id")
   rating     Int      @default(5)
-  comment    String?  @db.Text
+  comment    String?  @db.NVarChar(MAX)
   created_at DateTime @default(now()) @map("created_at")
   updated_at DateTime @updatedAt @map("updated_at")
 
@@ -267,21 +265,21 @@ model Review {
 
 model StoreHero {
   id              Int      @id @default(autoincrement()) @map("id")
-  title           String   @db.VarChar(255)
-  subtitle        String?  @db.Text
-  tag             String?  @db.VarChar(100)
-  badge           String?  @db.VarChar(100)
-  button_text     String?  @default("Ver exclusivos") @map("button_text") @db.VarChar(100)
-  button_link     String?  @default("/client/produtos_view") @map("button_link") @db.VarChar(255)
-  secondary_text  String?  @map("secondary_text") @db.VarChar(100)
-  secondary_link  String?  @map("secondary_link") @db.VarChar(255)
-  layout_mode     String   @default("side_image") @map("layout_mode") @db.VarChar(50) // side_image | banner_background
-  banner_url      String?  @map("banner_url") @db.Text
-  image_url       String?  @map("image_url") @db.Text
-  text_align      String   @default("left") @map("text_align") @db.VarChar(20) // left | center | right
+  title           String   @db.NVarChar(255)
+  subtitle        String?  @db.NVarChar(MAX)
+  tag             String?  @db.NVarChar(100)
+  badge           String?  @db.NVarChar(100)
+  button_text     String?  @default("Ver exclusivos") @map("button_text") @db.NVarChar(100)
+  button_link     String?  @default("/client/produtos_view") @map("button_link") @db.NVarChar(255)
+  secondary_text  String?  @map("secondary_text") @db.NVarChar(100)
+  secondary_link  String?  @map("secondary_link") @db.NVarChar(255)
+  layout_mode     String   @default("side_image") @map("layout_mode") @db.NVarChar(50) // side_image | banner_background
+  banner_url      String?  @map("banner_url") @db.NVarChar(MAX)
+  image_url       String?  @map("image_url") @db.NVarChar(MAX)
+  text_align      String   @default("left") @map("text_align") @db.NVarChar(20) // left | center | right
   overlay_opacity Int      @default(60) @map("overlay_opacity")
   is_active       Boolean  @default(true) @map("is_active")
-  slides_json     String?  @map("slides_json") @db.Text
+  slides_json     String?  @map("slides_json") @db.NVarChar(MAX)
   created_at      DateTime @default(now()) @map("created_at")
   updated_at      DateTime @updatedAt @map("updated_at")
 
@@ -293,17 +291,17 @@ model CustomOrder {
   buyer_id         Int      @map("buyer_id")
   seller_id        Int      @map("seller_id")
   product_id       Int?     @map("product_id")
-  title            String   @db.VarChar(150)
-  category         String   @default("model_3d") @db.VarChar(50)
-  description      String   @db.Text
+  title            String   @db.NVarChar(150)
+  category         String   @default("model_3d") @db.NVarChar(50)
+  description      String   @db.NVarChar(MAX)
   budget           Decimal? @db.Decimal(10, 2)
   currency         String   @default("BRL") @db.Char(3)
   deadline_days    Int?     @default(7) @map("deadline_days")
-  reference_images String?  @map("reference_images") @db.Text // JSON com array de URLs
-  contact_method   String?  @default("chat") @map("contact_method") @db.VarChar(50) // chat, discord, whatsapp, email
-  contact_info     String?  @map("contact_info") @db.VarChar(150)
-  status           String   @default("pending") @db.VarChar(30) // pending, accepted, in_progress, completed, rejected, cancelled
-  seller_notes     String?  @map("seller_notes") @db.Text
+  reference_images String?  @map("reference_images") @db.NVarChar(MAX) // JSON com array de URLs
+  contact_method   String?  @default("chat") @map("contact_method") @db.NVarChar(50) // chat, discord, whatsapp, email
+  contact_info     String?  @map("contact_info") @db.NVarChar(150)
+  status           String   @default("pending") @db.NVarChar(30) // pending, accepted, in_progress, completed, rejected, cancelled
+  seller_notes     String?  @map("seller_notes") @db.NVarChar(MAX)
   created_at       DateTime @default(now()) @map("created_at")
   updated_at       DateTime @updatedAt @map("updated_at")
 
@@ -311,10 +309,10 @@ model CustomOrder {
   seller                   User          @relation("SellerCustomOrders", fields: [seller_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
   product                  Product?      @relation(fields: [product_id], references: [item_id], onDelete: SetNull, onUpdate: NoAction)
   chat_messages            ChatMessage[]
-  payment_enabled          Boolean       @default(false)
-  deposit_session_id       String?       @db.VarChar(255)
-  balance_session_id       String?       @db.VarChar(255)
-  asaas_transfer_reference String?       @db.VarChar(49)
+  payment_enabled          Boolean       @default(false, map: "custom_orders_payment_enabled_df")
+  deposit_session_id       String?       @db.NVarChar(255)
+  balance_session_id       String?       @db.NVarChar(255)
+  asaas_transfer_reference String?       @db.NVarChar(49)
   platform_fee_cents       Int?          // taxa fixa cobrada no sinal; NULL = modelo antigo (2,5%)
 
   @@index([buyer_id])
@@ -324,14 +322,14 @@ model CustomOrder {
 }
 
 model ChatMessage {
-  proposal_request_id String?  @db.VarChar(64)
+  proposal_request_id String?  @db.NVarChar(64)
   message_id          Int      @id @default(autoincrement()) @map("message_id")
-  conversation_id     String   @map("conversation_id") @db.VarChar(100)
+  conversation_id     String   @map("conversation_id") @db.NVarChar(100)
   sender_id           Int      @map("sender_id")
   receiver_id         Int      @map("receiver_id")
-  sender_role         String   @map("sender_role") @db.VarChar(20) // buyer, seller
-  text                String?  @db.Text
-  attachments_json    String?  @map("attachments_json") @db.Text // JSON com array de arquivos/fotos
+  sender_role         String   @map("sender_role") @db.NVarChar(20) // buyer, seller
+  text                String?  @db.NVarChar(MAX)
+  attachments_json    String?  @map("attachments_json") @db.NVarChar(MAX) // JSON com array de arquivos/fotos
   proposal_id         Int?     @map("proposal_id")
   is_read             Boolean  @default(false) @map("is_read")
   created_at          DateTime @default(now()) @map("created_at")
@@ -349,11 +347,11 @@ model ChatMessage {
 
 model PlatformSetting {
   id                 Int      @id @default(autoincrement()) @map("id")
-  setting_key        String   @unique @map("setting_key") @db.VarChar(50)
+  setting_key        String   @unique @map("setting_key") @db.NVarChar(50)
   fee_percentage     Decimal  @default(2.5) @map("fee_percentage") @db.Decimal(5, 2) // Configuração legada
   fee_amount_cents   Int      @default(0) @map("fee_amount_cents")
   is_active          Boolean  @default(true) @map("is_active")
-  description        String?  @map("description") @db.VarChar(255)
+  description        String?  @map("description") @db.NVarChar(255)
   updated_by_user_id Int?     @map("updated_by_user_id")
   created_at         DateTime @default(now()) @map("created_at")
   updated_at         DateTime @updatedAt @map("updated_at")
@@ -364,14 +362,14 @@ model PlatformSetting {
 model PartnershipRequest {
   id           Int      @id @default(autoincrement())
   submitted_by Int
-  name         String   @db.VarChar(120)
-  email        String   @db.VarChar(254)
-  phone        String?  @db.VarChar(120)
-  message      String   @db.VarChar(3000)
-  partner_type String   @default("other") @db.VarChar(20) // creator, brand, agency, other
-  link         String?  @db.VarChar(300) // Site ou rede social do proponente
-  status       String   @default("new") @db.VarChar(20) // new, contacting, approved, rejected
-  admin_notes  String?  @db.VarChar(2000) // Anotações internas da equipe
+  name         String   @db.NVarChar(120)
+  email        String   @db.NVarChar(254)
+  phone        String?  @db.NVarChar(120)
+  message      String   @db.NVarChar(3000)
+  partner_type String   @default("other") @db.NVarChar(20) // creator, brand, agency, other
+  link         String?  @db.NVarChar(300) // Site ou rede social do proponente
+  status       String   @default("new") @db.NVarChar(20) // new, contacting, approved, rejected
+  admin_notes  String?  @db.NVarChar(2000) // Anotações internas da equipe
   created_at   DateTime @default(now())
   updated_at   DateTime @default(now()) @updatedAt
 
@@ -384,8 +382,8 @@ model SellerFollow {
   follow_id    Int       @id @default(autoincrement()) @map("follow_id")
   follower_id  Int       @map("follower_id")
   seller_id    Int       @map("seller_id")
-  status       String    @default("pending") @db.VarChar(20) // pending, accepted, rejected, blocked
-  message      String?   @db.VarChar(300) // Apresentação enviada pelo cliente
+  status       String    @default("pending") @db.NVarChar(20) // pending, accepted, rejected, blocked
+  message      String?   @db.NVarChar(300) // Apresentação enviada pelo cliente
   responded_at DateTime? @map("responded_at")
   created_at   DateTime  @default(now()) @map("created_at")
   updated_at   DateTime  @updatedAt @map("updated_at")
@@ -401,9 +399,9 @@ model SellerFollow {
 /// Cupom de desconto criado pelo usuário master. O desconto sai do valor do vendedor.
 model Coupon {
   coupon_id          Int       @id @default(autoincrement()) @map("coupon_id")
-  code               String    @unique @db.VarChar(40)
-  description        String?   @db.VarChar(255)
-  discount_type      String    @map("discount_type") @db.VarChar(10) // percent, fixed
+  code               String    @unique @db.NVarChar(40)
+  description        String?   @db.NVarChar(255)
+  discount_type      String    @map("discount_type") @db.NVarChar(10) // percent, fixed
   discount_value     Decimal   @map("discount_value") @db.Decimal(10, 2) // % (1 a 90) ou valor em R$
   max_discount_cents Int?      @map("max_discount_cents") // Teto do desconto percentual
   min_order_cents    Int       @default(0) @map("min_order_cents")

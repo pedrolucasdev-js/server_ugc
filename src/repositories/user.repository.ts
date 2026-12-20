@@ -19,9 +19,8 @@ export class UserRepository implements IUserRepository {
   }
 
   public async findByUsername(username: string): Promise<IUser | null> {
-    // Sem diferenciar maiúsculas: "Pedro" e "pedro" são o mesmo username.
-    const user = await prisma.user.findFirst({
-      where: { username: { equals: username.trim(), mode: 'insensitive' } },
+    const user = await prisma.user.findUnique({
+      where: { username: username.trim().toLowerCase() },
     });
     return user ? (user as unknown as IUser) : null;
   }

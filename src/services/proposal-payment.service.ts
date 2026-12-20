@@ -27,7 +27,7 @@ export async function verifyProposalCheckout(
 ): Promise<void> {
   const [linked] = await prisma.$queryRaw<{ custom_order_id: number }[]>`
     SELECT custom_order_id FROM custom_orders
-    WHERE buyer_id = ${buyerId} AND payment_enabled = TRUE
+    WHERE buyer_id = ${buyerId} AND payment_enabled = 1
       AND (deposit_session_id = ${sessionId} OR balance_session_id = ${sessionId})
   `;
   if (!linked) throw AppError.notFound('Sessão de pagamento não encontrada.');
@@ -59,9 +59,8 @@ export async function confirmProposalPayment(
   await prisma.$transaction(async (tx) => {
     const [order] = await tx.$queryRaw<PaymentOrder[]>`
       SELECT buyer_id, seller_id, title, budget, currency, status, deposit_session_id, balance_session_id
-      FROM custom_orders
-      WHERE custom_order_id = ${id} AND payment_enabled = TRUE
-      FOR UPDATE
+      FROM custom_orders WITH (UPDLOCK, HOLDLOCK)
+      WHERE custom_order_id = ${id} AND payment_enabled = 1
     `;
     if (
       !order ||
@@ -74,7 +73,7 @@ export async function confirmProposalPayment(
       return;
 
     await tx.$executeRaw`
-      UPDATE custom_orders SET status = ${next}, updated_at = CURRENT_TIMESTAMP
+      UPDATE custom_orders SET status = ${next}, updated_at = GETDATE()
       WHERE custom_order_id = ${id}
     `;
   });
@@ -89,10 +88,9 @@ export async function approveProposalDelivery(
     async (tx) => {
       const [order] = await tx.$queryRaw<PaymentOrder[]>`
       SELECT buyer_id, seller_id, title, budget, currency, status, deposit_session_id, balance_session_id
-      FROM custom_orders
-      WHERE custom_order_id = ${id} AND payment_enabled = TRUE AND buyer_id = ${buyerId}
+      FROM custom_orders WITH (UPDLOCK, HOLDLOCK)
+      WHERE custom_order_id = ${id} AND payment_enabled = 1 AND buyer_id = ${buyerId}
         AND EXISTS (SELECT 1 FROM chat_messages WHERE proposal_id = ${id} AND conversation_id = ${conversationId})
-      FOR UPDATE
     `;
       if (!order) throw AppError.notFound('Proposta não encontrada.');
       if (order.status === 'completed') return true;
@@ -175,7 +173,7 @@ export async function approveProposalDelivery(
       }
 
       await tx.$executeRaw`
-      UPDATE custom_orders SET status = 'completed', updated_at = CURRENT_TIMESTAMP
+      UPDATE custom_orders SET status = 'completed', updated_at = GETDATE()
       WHERE custom_order_id = ${id}
     `;
       return true;

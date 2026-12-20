@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # ---------------------------------------------------------------------------
-# API do Marketplace (Fastify + Prisma + PostgreSQL)
+# API do Marketplace (Fastify + Prisma + SQL Server)
 #
 #   docker build -t marketplace-api .
 #   docker build --build-arg INSTALL_CLAMAV=false -t marketplace-api .   # sem antivírus

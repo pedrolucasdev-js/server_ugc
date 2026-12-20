@@ -43,7 +43,7 @@ services:
         generateValue: true
 
       # ---- preenchidos por você no painel (sync: false = o Render pergunta) ----
-      - key: DATABASE_URL # connection string do Neon (PostgreSQL), com ?sslmode=require
+      - key: DATABASE_URL # connection string do Azure SQL
         sync: false
       - key: DATA_ENCRYPTION_KEY # 64 caracteres hex: npm run security:generate-key
         sync: false

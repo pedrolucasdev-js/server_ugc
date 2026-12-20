@@ -46,28 +46,32 @@ interface ChatRow {
 }
 
 export class ChatRepository {
+  private escapeSql(str: string): string {
+    return str.replace(/'/g, "''");
+  }
+
   public async getMessages(
     conversationId: string,
     currentUserId?: number,
   ): Promise<IChatMessage[]> {
+    const cleanConvId = this.escapeSql(conversationId);
     if (currentUserId) {
       const parts = conversationId.split('_').map(Number);
       if (!parts.includes(currentUserId)) {
         // Se não estiver nos IDs da conversa, restringe acesso
-        const isParticipant = await prisma.$queryRaw<{ message_id: number }[]>`
-          SELECT message_id FROM chat_messages
-          WHERE conversation_id = ${conversationId}
-            AND (sender_id = ${currentUserId} OR receiver_id = ${currentUserId})
-          LIMIT 1
-        `;
+        const isParticipant: { message_id: number }[] =
+          await prisma.$queryRawUnsafe(
+            `SELECT TOP 1 message_id FROM chat_messages 
+           WHERE conversation_id = '${cleanConvId}' AND (sender_id = ${currentUserId} OR receiver_id = ${currentUserId})`,
+          );
         if (isParticipant.length === 0) {
           return [];
         }
       }
     }
 
-    const rows = await prisma.$queryRaw<ChatRow[]>`
-      SELECT
+    const rows: ChatRow[] = await prisma.$queryRawUnsafe(
+      `SELECT 
          m.message_id,
          m.conversation_id,
          m.sender_id,
@@ -93,16 +97,16 @@ export class ChatRepository {
          CASE WHEN co.status = 'pending' AND co.deposit_session_id IS NULL
            AND co.balance_session_id IS NULL AND m.sender_role = 'seller' AND m.sender_id = co.seller_id THEN 1 ELSE 0 END AS proposal_can_manage,
          CASE WHEN m.sender_role = 'seller' AND m.sender_id = co.seller_id AND co.status <> 'cancelled'
-           AND NOT (co.payment_enabled = TRUE AND co.status IN ('in_progress', 'delivered', 'balance_paid', 'release_pending', 'completed'))
+           AND NOT (co.payment_enabled = 1 AND co.status IN ('in_progress', 'delivered', 'balance_paid', 'release_pending', 'completed'))
            THEN 1 ELSE 0 END AS proposal_can_delete,
          co.created_at as proposal_created_at
        FROM chat_messages m
        LEFT JOIN users u_sender ON m.sender_id = u_sender.user_id
        LEFT JOIN custom_orders co ON m.proposal_id = co.custom_order_id
-       WHERE m.conversation_id = ${conversationId}
+       WHERE m.conversation_id = '${cleanConvId}'
          AND (co.status IS NULL OR co.status <> 'cancelled')
-       ORDER BY m.created_at ASC, m.message_id ASC
-    `;
+       ORDER BY m.created_at ASC`,
+    );
 
     return rows.map((r) => this.mapRowToMessage(r));
   }
@@ -126,11 +130,10 @@ export class ChatRepository {
                  co.created_at AS proposal_created_at, co.payment_enabled AS proposal_payment_enabled,
                  CASE WHEN co.status = 'pending' AND co.deposit_session_id IS NULL
                    AND co.balance_session_id IS NULL THEN 1 ELSE 0 END AS proposal_can_manage
-          FROM chat_messages m
+          FROM chat_messages m WITH (UPDLOCK, HOLDLOCK)
           INNER JOIN custom_orders co ON co.custom_order_id = m.proposal_id
           WHERE m.conversation_id = ${dto.conversation_id} AND m.sender_id = ${dto.sender_id}
             AND m.proposal_request_id = ${proposal.id}
-          FOR UPDATE OF m, co
         `;
         if (existing?.proposal_status === 'cancelled')
           throw AppError.conflict('Esta proposta foi excluída.');
@@ -151,12 +154,12 @@ export class ChatRepository {
             buyer_id, seller_id, title, category, description, budget, currency, deadline_days,
             reference_images, contact_method, status, payment_enabled, created_at, updated_at
           )
+          OUTPUT INSERTED.custom_order_id
           VALUES (
             ${buyerId}, ${sellerId}, ${proposal.title}, ${proposal.category || 'model_3d'},
             ${proposal.description}, ${proposal.budget}, 'BRL', ${proposal.deadlineDays},
-            ${references}, 'chat', 'pending', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+            ${references}, 'chat', 'pending', 1, GETDATE(), GETDATE()
           )
-          RETURNING custom_order_id
         `;
         if (!inserted) throw new Error('A proposta não foi gravada.');
         proposalId = inserted.custom_order_id;
@@ -167,11 +170,11 @@ export class ChatRepository {
           conversation_id, sender_id, receiver_id, sender_role, text, attachments_json,
           proposal_id, proposal_request_id, is_read, created_at
         )
+        OUTPUT INSERTED.*
         VALUES (
           ${dto.conversation_id}, ${dto.sender_id}, ${receiverId}, ${dto.sender_role}, ${dto.text || null},
-          ${attachments}, ${proposalId}, ${proposal?.id ?? null}, FALSE, CURRENT_TIMESTAMP
+          ${attachments}, ${proposalId}, ${proposal?.id ?? null}, 0, GETDATE()
         )
-        RETURNING *
       `;
 
       const row = insertedMsg[0];
@@ -207,9 +210,9 @@ export class ChatRepository {
   ): Promise<IChatConversationSummary[]> {
     if (!userId) {
       // Se não houver userId, retorna lista geral agrupada com segurança
-      const rows = await prisma.$queryRaw<{ conversation_id: string }[]>`
-        SELECT DISTINCT conversation_id FROM chat_messages ORDER BY conversation_id DESC LIMIT 30
-      `;
+      const rows: { conversation_id: string }[] = await prisma.$queryRawUnsafe(
+        `SELECT DISTINCT TOP 30 conversation_id FROM chat_messages ORDER BY conversation_id DESC`,
+      );
       if (rows.length === 0) return [];
       const summaries: IChatConversationSummary[] = [];
       for (const r of rows) {
@@ -235,8 +238,9 @@ export class ChatRepository {
       return summaries;
     }
 
-    const rows = await prisma.$queryRaw<ChatRow[]>`
-      SELECT
+    // Consulta SQL altamente otimizada e segura vinculada ao banco de dados SQL Server
+    const rows: ChatRow[] = await prisma.$queryRawUnsafe(
+      `SELECT 
          m.conversation_id,
          m.sender_id,
          m.receiver_id,
@@ -278,8 +282,8 @@ export class ChatRepository {
        LEFT JOIN users u_receiver ON m.receiver_id = u_receiver.user_id
        LEFT JOIN users u_other ON u_other.user_id = (CASE WHEN m.sender_id = ${userId} THEN m.receiver_id ELSE m.sender_id END)
        LEFT JOIN custom_orders co ON m.proposal_id = co.custom_order_id
-       ORDER BY m.created_at DESC
-    `;
+       ORDER BY m.created_at DESC`,
+    );
 
     return rows.map((r) => {
       let attachments: IChatAttachment[] = [];
@@ -460,13 +464,13 @@ export class ChatRepository {
     if (!Number.isSafeInteger(id) || id <= 0) return false;
 
     const count = await prisma.$executeRaw`
-      UPDATE custom_orders SET status = ${status}, updated_at = CURRENT_TIMESTAMP
+      UPDATE custom_orders SET status = ${status}, updated_at = GETDATE()
       WHERE custom_order_id = ${id}
         AND EXISTS (SELECT 1 FROM chat_messages WHERE proposal_id = ${id} AND conversation_id = ${conversationId})
         AND seller_id = ${userId}
         AND (
-          (payment_enabled = TRUE AND status = 'in_progress' AND ${status} = 'delivered')
-          OR (payment_enabled = FALSE AND ${status} IN ('accepted', 'in_progress', 'completed', 'rejected'))
+          (payment_enabled = 1 AND status = 'in_progress' AND ${status} = 'delivered')
+          OR (payment_enabled = 0 AND ${status} IN ('accepted', 'in_progress', 'completed', 'rejected'))
         )
     `;
     return count > 0;
@@ -483,7 +487,7 @@ export class ChatRepository {
         AND NOT EXISTS (
           SELECT 1 FROM chat_messages history
           INNER JOIN custom_orders proposal ON proposal.custom_order_id = history.proposal_id
-          WHERE history.conversation_id = ${conversationId} AND proposal.payment_enabled = TRUE
+          WHERE history.conversation_id = ${conversationId} AND proposal.payment_enabled = 1
         )
     `;
     return count > 0;

@@ -208,9 +208,9 @@ export class ProductRepository implements IProductRepository {
     const term = query?.search?.trim();
     if (term) {
       where.OR = [
-        { title: { contains: term, mode: 'insensitive' } },
-        { description: { contains: term, mode: 'insensitive' } },
-        { creator: { username: { contains: term, mode: 'insensitive' } } },
+        { title: { contains: term } },
+        { description: { contains: term } },
+        { creator: { username: { contains: term } } },
         { roblox_asset_id: { equals: term } },
       ];
     }
